@@ -1,0 +1,54 @@
+/* Shared dark settings controls */
+.settings {color-scheme:dark}
+.settings :is(input.in,input[type=search],input[type=date],input[type=time],input[type=datetime-local]){
+  background:rgba(0,0,0,.31);color:var(--text);border:1px solid var(--line);border-radius:8px;
+  min-width:0;padding:8px 10px;font:inherit;min-height:36px
+}
+.settings input::placeholder,.settings textarea::placeholder{color:var(--dim);opacity:1}
+.settings :is(input,textarea,select):focus{outline:1px solid var(--accent);outline-offset:0}
+.settings input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.86}
+.settings .set-search{min-height:32px!important;border-radius:20px!important}
+#archiveList{white-space:normal}
+.archive-msg{padding:14px 0;overflow-wrap:anywhere;border-bottom:1px solid var(--line);line-height:1.5}
+.archive-msg small{display:block;color:var(--accent);margin-bottom:5px;font-weight:600}
+.archive-msg p{margin:0 0 .4em}
+.archive-msg pre{overflow:auto}
+.schedule .sec{margin-bottom:20px}
+.schedule .sec+.sec{border-top:1px solid var(--line);padding-top:15px}
+.sched-line,.time-box,.minutes,.time-head,.fine-time{display:flex;gap:8px;align-items:center}
+.sched-line{flex-wrap:wrap;margin-top:10px}
+.sched-line input[type=text]{min-width:110px;flex:1;height:38px}
+.sched-line .btn.sm{height:36px;min-width:108px}
+.sched-line select{max-width:100%;min-width:170px;height:38px}
+.sched-line .minutes{background:rgba(0,0,0,.31);border:1px solid var(--line);border-radius:8px;color:var(--dim);padding-right:12px;height:38px}
+#tmMin{min-width:0;width:78px;height:36px;color:var(--text);border:none;background:none}
+#rmDate{height:38px;width:149px}
+.schedule .time-box{border:1px solid var(--line);background:rgba(0,0,0,.31);border-radius:8px;gap:0;overflow:hidden}
+.schedule .time-box:focus-within{border-color:var(--accent)}
+.schedule .time-box input{font-size:16px;font-variant-numeric:tabular-nums;letter-spacing:.06em;text-align:center;min-width:0;width:72px;flex:none;background:none;padding:0;height:36px;border:none;outline:none}
+.time-box button{display:grid;place-items:center;color:var(--accent);height:36px;width:37px;border:none;background:transparent;cursor:pointer;border-left:1px solid var(--line)}
+.sched-choice,.fine-time button{border:1px solid var(--line);color:var(--text);background:transparent;border-radius:7px;padding:6px 10px;cursor:pointer;font-size:13px}
+.sched-choice:hover,.time-box button:hover,.fine-time button:hover,.schedule .days span:hover{background:rgba(var(--accent-rgb),.15)}
+.sched-choice[aria-pressed=true]{background:rgba(var(--accent-rgb),.12);color:var(--accent);border-color:rgba(var(--accent-rgb),.65)}
+.repeats{gap:6px}
+.schedule .days{margin-right:auto;gap:5px}
+.schedule .days input{display:block;opacity:0;width:1px;height:1px;position:absolute}
+.schedule .days input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
+#schedulePreview{flex:1;min-width:150px;color:var(--accent)}
+.time-picker{position:fixed;inset:auto;margin:0;width:min(326px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;
+ border:1px solid rgba(var(--accent-rgb),.45);border-radius:14px;padding:15px;background:var(--panel-solid);color:var(--text);box-shadow:0 14px 40px #0009}
+.time-head,.fine-time{justify-content:space-between}
+.time-head output{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.clock-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.clock-grid button{font-size:14px;font-variant-numeric:tabular-nums;padding:7px 0}
+.clock-grid button[aria-pressed=true]{background:var(--accent);color:var(--void);font-weight:700}
+.time-caption{margin:12px 0 6px;font-size:13px;color:var(--dim)}
+.fine-time{margin-top:10px}
+.fine-time button{flex:1}
+@media(max-width:850px){.settings .tab-body{padding-inline:16px}.sched-line input[type=text]{flex-basis:150px}.repeats .days{width:100%}.schedule .time-box input{flex-basis:72px}}
+@media(max-width:620px){.overlay{padding:6px}.settings{height:calc(100vh - 12px)}.settings .row{flex-direction:column}.settings .tabs{width:100%;flex-direction:row;overflow-x:auto;padding:8px 48px 8px 10px}.tabs button{white-space:nowrap;padding:7px}.settings .close{right:8px;top:7px;background:var(--panel-solid)}.settings .tab-body{width:100%}.settings .set-search{left:16px;top:6px}.data-row{flex-wrap:wrap}.settings .field{flex-wrap:wrap}}
+.toasts{pointer-events:none}
+#archiveList .hint{padding-top:10px}
+.settings .tab-body{min-width:0}
+.settings .tabs button{font-style:normal}
+.schedule .cmd-row .acts{flex-wrap:wrap}

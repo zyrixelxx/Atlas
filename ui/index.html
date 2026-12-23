@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ассистент</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="schedule.css">
+<script>
+/* если в интерфейсе случится ошибка, показать её внизу окна, а не молча остаться с пустым экраном */
+(function () {
+  function show(msg) {
+    var b = document.getElementById('__err');
+    if (!b) { b = document.createElement('pre'); b.id = '__err'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;max-height:40vh;overflow:auto;margin:0;padding:10px;background:#2a0d12;color:#ffb3bd;border:1px solid #a80f26;border-radius:8px;font:12px/1.4 Consolas,monospace;z-index:99999;white-space:pre-wrap'; (document.body || document.documentElement).appendChild(b); }
+    b.textContent += msg + '\n';
+  }
+  addEventListener('error', function (e) { show('JS: ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
+  addEventListener('unhandledrejection', function (e) { show('JS: ' + (e.reason && e.reason.stack || e.reason)); });
+})();
+</script>
+</head>
+<body data-theme="arc" data-state="idle">
+<div id="app">
+  <header class="top">
+    <div class="brand"><span id="brandName">Джарвис</span><span id="stateText" class="state-text">ожидаю</span></div>
+    <div class="top-right">
+      <span id="dlPill" class="pill dl" hidden></span>
+      <button class="pill" id="weatherChip" title="Погода" hidden></button>
+      <button class="pill" id="modelChip" title="Модель"></button>
+      <button class="pill" id="mini" title="Компактное окно">Мини</button>
+      <button class="pill" id="tray" title="Скрыть в трей">В трей</button>
+      <button class="icon-btn" id="btnSettings" title="Настройки" aria-label="Настройки">
+        <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="split">
+    <section class="chat chamfer"><div class="chamfer-in">
+      <div class="chat-head">
+        <span>Диалог</span>
+        <button class="icon-btn small" id="btnClear" title="Очистить диалог" aria-label="Очистить диалог">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+        </button>
+      </div>
+      <div id="log" class="log" aria-live="polite"></div>
+      <div id="meter" class="meter" hidden><i></i></div>
+      <div id="attachRow" class="attach-row" hidden></div>
+      <form id="composer" class="composer" autocomplete="off">
+        <button type="button" class="round mic" id="btnMic" title="Микрофон" aria-pressed="false" aria-label="Включить микрофон">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button type="button" class="round attach" id="btnAttach" title="Прикрепить файл (можно перетащить в окно)" aria-label="Прикрепить файл">
+          <svg viewBox="0 0 24 24"><path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8-8a3.3 3.3 0 0 1 4.7 4.7l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"/></svg>
+        </button>
+        <textarea id="input" rows="1" placeholder="Напишите команду или вопрос…" aria-label="Сообщение"></textarea>
+        <button type="button" class="round stop" id="btnStop" title="Остановить" aria-label="Остановить" hidden>
+          <svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+        </button>
+        <button type="submit" class="round send" id="btnSend" title="Отправить" aria-label="Отправить">
+          <svg viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3-7-8-1Z"/></svg>
+        </button>
+      </form>
+    </div></section>
+
+    <section class="stage">
+      <canvas id="avatar" aria-hidden="true"></canvas>
+      <i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i>
+      <div class="caption-wrap">
+        <p id="caption" class="caption"></p>
+        <p id="heard" class="heard"></p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" class="toasts" role="status"></div>
+
+  <div id="overlay" class="overlay" hidden>
+    <div class="settings chamfer"><div class="chamfer-in row">
+      <nav class="tabs" id="tabs">
+        <select id="uiLanguage" aria-label="Язык интерфейса"><option value="ru">Русский</option><option value="en">English</option></select>
+        <span class="group">Основные</span>
+        <button data-tab="setup">Быстрый старт</button>
+        <button data-tab="me">Общие</button>
+        <button data-tab="look">Оформление</button>
+        <button data-tab="persona">Персонаж</button>
+        <span class="group">Возможности</span>
+        <button data-tab="model">Модель</button>
+        <button data-tab="cmd">Команды</button>
+        <button data-tab="sched">Расписание</button>
+        <button data-tab="src">Источники</button>
+        <span class="group">Звук</span>
+        <button data-tab="voice">Голос</button>
+        <button data-tab="listen">Распознавание</button>
+        <span class="group">Данные</span>
+        <button data-tab="archive">Память</button>
+        <button data-tab="health">Диагностика</button>
+      </nav>
+      <div class="tab-body"><div class="settings-head"><strong id="pageTitle"></strong><input type="search" id="setSearch" class="set-search" placeholder="Поиск по настройкам…" autocomplete="off"></div><div id="searchResults" hidden></div><div id="tabContent"></div></div>
+      <button class="icon-btn close" id="btnCloseSettings" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div></div>
+  </div>
+
+  <div id="confirmBox" class="overlay" hidden>
+    <div class="confirm chamfer"><div class="chamfer-in">
+      <h3 id="confirmTitle">Выполнить команду?</h3>
+      <pre id="confirmCmd"></pre>
+      <p id="confirmWarn" class="warn" hidden>Команда выглядит опасной: она может удалить данные или выключить систему.</p>
+      <div class="btns"><button class="btn ghost" id="confirmNo">Отклонить</button><button class="btn" id="confirmYes">Выполнить</button></div>
+    </div></div>
+  </div>
+</div>
+<script src="locale.js"></script>
+<script src="avatar.js"></script>
+<script src="schedule.js"></script>
+<script src="workspace.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

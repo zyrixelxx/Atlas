@@ -1,0 +1,28 @@
+.tabs { overflow-y:auto }
+body.mini .chat,body.mini #modelChip,body.mini #weatherChip,body.mini #btnSettings,body.mini #dlPill {display:none}
+body.mini .top {padding:8px;gap:4px;flex-wrap:wrap}
+body.mini .stage {height:100%}
+body.mini .split {padding:8px}
+body.mini .brand {font-size:16px}
+.mini-controls {display:none}
+body.mini .mini-controls {display:flex;justify-content:center;gap:12px;padding:8px;position:fixed;bottom:4px;left:0;right:0;z-index:2}
+body.mini .caption-wrap {bottom:50px}
+.data-row {display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.data-row>span,.data-row>input.in {flex:1;min-width:0}
+.data-row small {color:var(--dim)}
+.result-card {white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-left:3px solid var(--accent);padding:12px 16px;border-radius:10px;margin:10px 0;line-height:1.45}
+.result-card b {color:var(--accent)}
+.data-actions {display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.data-actions button {white-space:normal}
+#archiveList,.data-row span {white-space:pre-wrap}
+
+.settings .tabs{padding:16px 12px;gap:2px;width:188px;scrollbar-width:thin}
+.settings .tabs button{padding:7px 11px;font-size:14px}
+.tabs .group{color:var(--dim);text-transform:uppercase;font-size:10px;letter-spacing:1.4px;margin:12px 10px 3px}
+.settings #uiLanguage{min-width:0;width:100%;padding:7px 10px;font-size:14px;flex:none}
+.settings .tab-body{padding-top:0}
+.settings-head{position:sticky;top:0;z-index:3;background:var(--panel-solid,#0a1622);display:flex;align-items:center;justify-content:space-between;padding:13px 38px 13px 0;margin-bottom:16px;gap:10px;border-bottom:1px solid var(--line)}
+.settings-head strong{font-size:17px}
+.settings .settings-head .set-search{position:static;width:min(52%,245px);border-radius:9px!important}
+#searchResults button{display:block;margin-bottom:10px;width:100%;text-align:left}
+@media(max-width:620px){.settings .tabs{width:100%;padding:8px 42px 8px 8px}.tabs .group{display:none}.settings #uiLanguage{width:100px}.settings-head{padding-right:0}}

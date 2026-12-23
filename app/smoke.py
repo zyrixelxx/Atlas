@@ -1,0 +1,82 @@
+"""WebView2 smoke check in a disposable profile."""
+import time
+import traceback
+
+
+def run(window):
+    import faulthandler
+    faulthandler.dump_traceback_later(90,exit=True)
+    js = window.evaluate_js
+
+    def wait(expression):
+        print("Check",expression,flush=True)
+        for _ in range(75):
+            error = js("document.querySelector('#__err')?.textContent || ''")
+            if error:
+                raise RuntimeError(error)
+            if js(expression):
+                return
+            time.sleep(.2)
+        raise TimeoutError((expression,window.width,js("innerWidth")))
+
+    try:
+        wait("!!document.querySelector('#personaChoice')")
+        js("window.lang=l=>{const e=document.querySelector('#uiLanguage');e.value=l;e.dispatchEvent(new Event('change'))};lang('en')")
+        wait("document.documentElement.lang==='en' && document.querySelector('#pageTitle').textContent==='Quick start'")
+        js("const q=document.querySelector('#setSearch');q.value='timer';q.dispatchEvent(new Event('input'))")
+        wait("document.querySelector('#searchResults')?.textContent.includes('Schedule')")
+        js("document.querySelector('#searchResults button').click()")
+        wait("document.querySelector('#jobHeading')?.textContent==='New task'")
+        js("lang('ru')")
+        wait("document.querySelector('#jobHeading')?.textContent==='Новая задача'")
+        js("document.querySelector('[data-tab=health]').click()")
+        wait("!!document.querySelector('#lexicon')")
+        js("document.querySelector('[data-tab=archive]').click()")
+        wait("!!document.querySelector('#archiveList')")
+        js("window.sel=s=>document.querySelector(s);window.press=s=>sel(s).click();true")
+        wait("getComputedStyle(sel('#query')).backgroundColor===getComputedStyle(sel('#newFact')).backgroundColor && getComputedStyle(sel('#query')).backgroundColor!=='rgba(0, 0, 0, 0)'")
+        js("press('[data-tab=sched]')")
+        wait("!!sel('#jTime')")
+        js("press('[data-clock=jTime]');press('[data-hour=\\\"23\\\"]');press('[data-minute=\\\"55\\\"]');press('[data-shift=\\\"1\\\"]');press('[data-apply]')")
+        wait("sel('#jTime').value==='23:56'")
+        js("press('[data-preset=weekend]');sel('#jCmd').value=':say';sel('#jPhrase').value='Контроль';press('[data-act=jadd]')")
+        wait("sel('#jobBox').innerText.includes('23:56') && sel('#jobBox').innerText.includes('Контроль')")
+        js("press('#jobBox [data-edit]');sel('#jTime').value='0805';press('[data-act=jadd]')")
+        wait("sel('#jobBox').innerText.includes('08:05') && document.querySelectorAll('#jobBox [data-edit]').length===1")
+        js("window.confirm=()=>true;press('[data-act=jdel]')")
+        wait("!sel('#jobBox [data-edit]')")
+        js("press('[data-quick=tomorrow]');sel('#rmTxt').value='Проверка';press('[data-act=radd]')")
+        wait("sel('#timerBox').innerText.includes('Проверка')")
+        js("press('[data-act=tdel]')")
+        wait("!sel('[data-act=tdel]')")
+        js("document.querySelector('#btnCloseSettings').click()")
+        js("document.querySelector('#mini').click()")
+        wait("document.body.classList.contains('mini')")
+        for _ in range(50):
+            if window.width < 600:
+                break
+            time.sleep(.1)
+        assert window.width<600,window.width
+        js("document.querySelector('#mini').click()")
+        wait("!document.body.classList.contains('mini')")
+        for _ in range(50):
+            if window.width>600:
+                break
+            time.sleep(.1)
+        assert window.width>600,window.width
+        js("window.pywebview.api.send('Сколько дней осталось до Нового года?');true")
+        wait("document.body.innerText.includes('01.01.')")
+        js("window.pywebview.api.send('Двадцать пять процентов от 80');true")
+        wait("document.body.innerText.includes('процентов') && document.querySelector('#btnStop').hidden")
+        js("window.pywebview.api.send('загрузка процессора');true")
+        wait("!!document.querySelector('.result-card')")
+        print("WebView2: setup, diagnostics, memory, schedule, compact mode, chat and cards OK")
+        run.passed = True
+    except Exception:
+        traceback.print_exc()
+    finally:
+        window.destroy()
+        faulthandler.cancel_dump_traceback_later()
+
+
+run.passed = False
