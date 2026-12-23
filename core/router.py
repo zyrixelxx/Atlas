@@ -57,6 +57,24 @@ def route(text):
     if not t:
         return None
     n_words = len(t.split())
+    timer = re.fullmatch(r"(?:set |start )?(?:a )?timer (?:for )?(\d+) (second|minute|hour)s?", t)
+    if timer:
+        seconds = int(timer[1]) * {"second":1, "minute":60, "hour":3600}[timer[2]]
+        return ("set_timer", {"seconds": seconds, "label": ""}, False)
+    reminder = re.fullmatch(r"remind me in (\d+) (second|minute|hour)s? to (.+)",t)
+    if reminder:
+        unit = {"second":"секунд","minute":"минут","hour":"часов"}[reminder[2]]
+        return ("set_reminder", {"when":f"через {reminder[1]} {unit}", "text":reminder[3]}, False)
+    if t in ("list timers","show timers","show my timers","how much time is left"):
+        return ("list_timers", {}, False)
+    if t in ("cancel timer","cancel the timer"):
+        return ("cancel_timer", {"which":""}, False)
+    if t in ("system info","system information","show system information"):
+        return ("system_info", {}, False)
+    if t in ("latest news","show the news","news headlines"):
+        return ("news_brief", {"query":"","open":False}, False)
+    if t in ("open","launch","find","close","delete"):
+        return ("__say__", {"text":"What would you like me to "+t+"?"}, False)
 
     if re.fullmatch(r"(стоп|хватит|замолчи|тихо|помолчи|молчи|stop|shut up|quiet|отмена)", t):
         return ("__stop__", {}, False)

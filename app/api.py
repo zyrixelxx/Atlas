@@ -279,7 +279,7 @@ class Api(Preferences):
         else:
             dur = fmt_duration(it["dur"], True) if it.get("dur") else ""
             tail = f" «{label}»" if label else (f" на {dur}" if dur else "")
-            text = self._tools.t(f"Таймер{tail}: время вышло{title}.", f"Timer{tail}: time is up.")
+            text = self._tools.t(f"Таймер{tail}: время вышло{title}.", f"Timer {label}: time is up." if label else "Time is up.")
         if it.get("late"):
             text += self._tools.t(" (сработало с опозданием: ассистент был выключен)", " (late: the assistant was off)")
         log.info("сработал %s: %s", it.get("kind"), label)
@@ -337,7 +337,7 @@ class Api(Preferences):
             return {"error":"Укажите существующие дату и местное время"}
         if due.timestamp() <= time.time():
             return {"error": "Это время уже прошло"}
-        self._sched.add_at(due.timestamp(), text or "Напоминание", "reminder")
+        self._sched.add_at(due.timestamp(), text or ("Reminder" if self._cfg.get("ui_language")=="en" else "Напоминание"), "reminder")
         return self.sched_state()
 
     def cancel_timer(self, tid):
@@ -591,7 +591,7 @@ class Api(Preferences):
                 self._cfg.update(patch)
         else:
             self._cfg.update(patch)
-        if self._desktop and ("hotkey" in patch or "tray" in patch):
+        if self._desktop and ("hotkey" in patch or "tray" in patch or "ui_language" in patch):
             self._desktop.configure()
         if any(k in patch for k in ("stt_model", "stt_device")):
             self._listener.reload_model()

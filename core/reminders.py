@@ -13,7 +13,7 @@ class Reminders:
             return self.t("Таймер можно поставить от одной секунды до семи суток.", "Timer: 1 second to 7 days.")
         self.scheduler.add_timer(seconds, label)
         tail = f" «{label}»" if label else ""
-        return self.t(f"Таймер{tail} на {fmt_duration(seconds, True)} запущен{self._sir()}.", f"Timer set for {fmt_duration(seconds)}.")
+        return self.t(f"Таймер{tail} на {fmt_duration(seconds, True)} запущен{self._sir()}.", f"Timer set for {seconds // 3600:d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}.")
 
     def tool_set_reminder(self, when, text=""):
         """when — «через 20 минут», «в 18:30», «завтра в 9 утра» (можно вместе с текстом напоминания)."""
@@ -29,7 +29,7 @@ class Reminders:
         label = (text or "").strip() or r["rest"]
         self.scheduler.add_at(r["due"].timestamp(), label or self.t("Напоминание", "Reminder"), "reminder")
         tail = f": {label}" if label else ""
-        return self.t(f"Хорошо{self._sir()}, напомню {fmt_when(r['due'], now)}{tail}.", f"OK, I will remind you {fmt_when(r['due'], now)}{tail}.")
+        return self.t(f"Хорошо{self._sir()}, напомню {fmt_when(r['due'], now)}{tail}.", f"I will remind you on {r['due']:%Y-%m-%d at %H:%M}{tail}.")
 
     def tool_list_timers(self):
         self._need_sched()
@@ -40,8 +40,8 @@ class Reminders:
         now = _t.time()
         rows = []
         for it in items[:6]:
-            left = fmt_duration(it["due"] - now)
-            name = it.get("label") or (self.t("таймер на ", "timer for ") + fmt_duration(it.get("dur") or 0, True) if it.get("dur") else self.t("напоминание", "reminder"))
+            left = self.t(fmt_duration(it["due"] - now), f'{max(0, round(it["due"] - now))} s')
+            name = it.get("label") or (self.t("таймер на " + fmt_duration(it.get("dur") or 0, True), f'timer for {it["dur"]} s') if it.get("dur") else self.t("напоминание", "reminder"))
             rows.append(f"{name}: " + self.t(f"до сигнала {left}", f"{left} left"))
         return "; ".join(rows) + "."
 

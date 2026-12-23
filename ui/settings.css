@@ -1,0 +1,47 @@
+.settings.chamfer,.settings>.chamfer-in {clip-path:none;border-radius:19px}
+.settings.chamfer {width:min(1110px,100%);height:min(808px,calc(100vh - 48px));box-shadow:0 28px 100px #0009}
+.settings>.chamfer-in{position:relative;overflow:hidden;background:var(--panel-solid)}
+.settings {--quiet:color-mix(in srgb,var(--dim),var(--text) 26%);--border:color-mix(in srgb,var(--text) 11%,transparent)}
+.settings .tabs{width:222px;background:linear-gradient(165deg,rgba(var(--accent-rgb),.06),transparent 56%),#0002;padding:20px 14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;gap:2px;border-color:var(--border)}
+.settings .tabs button{display:flex;align-items:center;gap:12px;font:500 14px var(--ui);color:var(--quiet);padding:9px 12px;flex:none;border-radius:9px}
+.tabs button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.settings .tabs button.on{color:var(--accent);box-shadow:inset 3px 0 var(--accent);background:rgba(var(--accent-rgb),.11)}
+.settings .tabs .group{font:600 10.5px var(--ui);letter-spacing:1.35px;margin:17px 12px 5px}
+.settings #uiLanguage{border-radius:10px;height:37px;background-color:rgba(0,0,0,.15);border-color:var(--border)}
+.settings .tab-body{padding:0 26px 24px;scroll-padding-top:88px;scrollbar-gutter:stable;overflow-x:hidden}
+.settings .settings-head{padding:20px 42px 18px 0;border:0;margin:0;z-index:5}
+.settings-head strong{font:600 22px var(--ui);letter-spacing:-.5px}
+.settings .settings-head .set-search{height:37px;border:1px solid var(--border);border-radius:11px!important;padding-left:34px!important;background:#0002 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23899faa' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Cpath d='M15 15l6 6'/%3E%3C/svg%3E") no-repeat 11px center / 16px}
+.settings .close{top:22px;right:24px;z-index:6;border-radius:10px}
+.settings .sec{background:rgba(255,255,255,.026);border:1px solid var(--border);border-radius:15px;padding:16px 20px;margin-bottom:14px;overflow-wrap:anywhere}
+.settings .sec h4{font:600 16px var(--ui);margin:0 0 11px}
+.settings .field{padding:10px 0;min-height:48px;font-size:14px}
+.settings .field+.field{border-top:1px solid var(--border)}
+.settings :is(.hint,.field small,.meta,.data-row small){color:var(--quiet);line-height:1.5}
+.settings :is(input:not([type=checkbox],[type=range]),select,textarea.in){max-width:100%;border-color:var(--border);border-radius:9px;min-height:35px}
+.settings .field>select{max-width:54%;min-width:min(215px,48%)}
+.settings .btn{border-radius:9px;font-style:normal;padding:8px 13px}
+.settings .btn.sm{font-size:13px}
+.settings .btn.ghost:hover{border-color:var(--accent)}
+.settings .sw input:focus-visible+i{outline:2px solid var(--accent);outline-offset:3px}
+.settings :is(.mrow,.cmd-row,.data-row){min-width:0;flex-wrap:wrap}
+.settings :is(.data-row,.mrow,.cmd-row)>*{min-width:0}
+.settings .sec details{padding:6px 0}
+#searchResults button{padding:15px 18px;border-color:var(--border)}
+#searchResults small{display:block;color:var(--quiet);margin-top:5px}
+@media(max-width:900px){.settings .tabs{width:188px;padding-inline:8px}.settings .tab-body{padding-inline:14px}.settings .sec{padding:14px}.settings .field{flex-wrap:wrap}.settings .close{right:14px}}
+@media(max-width:720px){
+ #overlay{padding:6px}.settings.chamfer{height:calc(100vh - 12px)}.settings .chamfer-in.row{flex-direction:column}
+ .settings .tabs{width:100%;flex-direction:row;padding:9px 44px 9px 10px;overflow-x:auto;border:0;border-bottom:1px solid var(--border)}
+ .settings .tabs .group,.settings .tabs svg{display:none}.settings #uiLanguage{width:106px}
+ .settings .tabs button{white-space:nowrap;padding:7px 10px}.settings .close{right:8px;top:10px;background:var(--panel-solid)}
+ .settings .settings-head{padding:12px 0}.settings-head strong{font-size:16px}.settings .tab-body{width:100%}
+ .settings .field>select{min-width:0;max-width:100%}.settings .field>label:first-child{min-width:115px}
+ .settings .field>input[type=range]{width:48%}.settings .sec{padding:13px}.settings .settings-head .set-search{width:50%}
+}
+
+.settings .language-actions{display:flex;gap:6px;flex-wrap:wrap}
+.settings .language-actions [aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:rgba(var(--accent-rgb),.1)}
+.settings [data-work=done]{color:var(--void);background:var(--accent);font-weight:600}
+.settings .field>div{max-width:100%;min-width:0}
+@media(min-width:901px){.settings .field>select{width:min(45%,310px)}}

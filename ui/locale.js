@@ -250,18 +250,28 @@ X (Twitter)|X (Twitter)
 Токен сохранён|Token saved
 Удалить|Delete
 Проверить источник|Test source`.split('\n').map(line=>{const i=line.lastIndexOf('|');return [line.slice(0,i),line.slice(i+1)]}));
+for(const [ru,en] of Object.entries(extraLabels))labels.set(ru,en);
 const english=()=>document.documentElement.lang==='en';
-const tr=s=>english()?(labels.get(s)||s):s;
+function translated(s){
+  if(labels.has(s))return labels.get(s);
+  if(typeof s==='string'&&s.startsWith('Нужен API-ключ:'))return 'Add an API key below for '+s.split(': ')[1].split(' — ')[0]+'.';
+  if(typeof s!=='string')return s;
+  if(s.endsWith(' — не скачан'))return translated(s.split(" — ")[0].trim())+' — not downloaded';
+  return s.replace(/ГБ/g,'GB').replace(/МБ/g,'MB').replace(/свободно/g,'free')
+    .replace(/доступно модели/g,'available to model').replace(/Определено/g,'Detected')
+    .replace(/(\d) мс$/,'$1 ms').replace(/(\d) с$/,'$1 s');
+}
+const tr=s=>english()?translated(s):s;
 const originals=new WeakMap();
 function translatePanel(root){
-  for(const el of root.querySelectorAll('button,.group,label,h4,summary,.hint,.time-caption,.days span,.chat-head>span,#stateText,.data-row>small,select[data-cfg] option,#jCmd option:nth-child(-n+2),[placeholder],[aria-label],[title]')){
-    if(el.closest('.md,#log,#attachRow,#archiveList'))continue;
+  for(const el of root.querySelectorAll('a,.hint b,.test-res,.test-res i,.rec-banner b,.rec-banner>div,.kl,.banner b,.avopt span,.theme span,.card b,.card span,.hw b,.hw span,.hw-rec,.mrow .meta,.sec .field>div>span,select[data-vm] option,.sec>p,.sec>div>label,small,.pt b,.pt span,.sec option,.badge,.banner,.meta,.sz,.pack-head b,.data-row>span,.time-caption,.time-picker button,#confirmTitle,#confirmWarn,.theme-name,.tile,.av-card span,button,.group,label,h4,summary,.hint,.time-caption,.days span,.chat-head>span,#stateText,.data-row>small,select[data-cfg] option,#jCmd option:nth-child(-n+2),[placeholder],[aria-label],[title]')){
+    if((el.closest('.md,#log,#attachRow,.archive-msg,#jCmd option:nth-child(n+3),[data-fact]')&&!el.matches('.cp,.mk,.marks,summary'))||el.matches('.data-row>span:last-child'))continue;
     if(!el.matches('textarea,input,select'))for(const node of el.childNodes){
       if(node.nodeType!==3)continue;
       const text=node.data.trim();
-      if(labels.has(text)) originals.set(node,text);
+      if(translated(text)!==text) originals.set(node,text);
       const key=originals.get(node);
-      if(key && (text===key||text===labels.get(key)))node.data=node.data.replace(text,tr(key));
+      if(key && (text===key||text===translated(key)) && text!==tr(key))node.data=node.data.replace(text,()=>tr(key));
     }
     for(const name of ['placeholder','aria-label','title']){
       const attr=el.getAttributeNode(name);
@@ -294,15 +304,37 @@ function filterSettings(){
   document.querySelector('#tabContent').hidden=!!q;
   if(!q)return;
   for(const b of document.querySelectorAll('[data-tab]')){
-    const title=b.textContent, key=originals.get(b.firstChild)||title;
+    const title=b.textContent, key=originals.get(b.lastChild)||title;
     const words=[key,labels.get(key),topics[b.dataset.tab]].join(' ').toLowerCase();
     if(!q.split(/\s+/).every(w=>words.includes(w)))continue;
     const row=document.createElement('button');
     row.className='btn ghost';
     row.textContent=title+' →';
+    const hint=document.createElement('small');
+    const wordsForLanguage=topics[b.dataset.tab].split(' ').filter(w=>english()?/^[a-z]/i.test(w):/^[а-я]/i.test(w));
+    hint.textContent=wordsForLanguage.slice(0,5).join(' · ');
+    row.append(hint);
     row.onclick=()=>{b.click();filterSettings()};
     results.append(row);
   }
   if(!results.children.length)results.textContent=tr('Нет результатов');
 }
 document.querySelector('#setSearch').addEventListener('input',filterSettings);
+
+const navIcons={
+ setup:'M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8Z',
+ me:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7ZM13 10h4v4h-4ZM7 16h4v4H7Z',
+ look:'M12 3a9 9 0 1 0 0 18c4 0-1-5 3-5h2a4 4 0 0 0 4-4 9 9 0 0 0-9-9ZM8 9h.3M12 7h.3M16 10h.3M7 14h.3',
+ persona:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 6 0 0 1 16 0',
+ model:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10',
+ cmd:'m4 6 6 6-6 6m9 0h7',
+ sched:'M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1',
+ src:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18M12 3q-8 9 0 18 8-9 0-18',
+ voice:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',
+ listen:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0m-7 7v3',
+ archive:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0Zm0 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+ health:'M2 12h5l3-9 4 18 3-9h5'
+};
+for(const button of document.querySelectorAll('[data-tab]')){
+  button.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+navIcons[button.dataset.tab]+'"/></svg>');
+}

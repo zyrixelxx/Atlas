@@ -62,7 +62,7 @@ window.schedulePanel = ({$, S, api, ui, esc, timersHtml, jobsHtml, DAYN}) => {
     $('#jPhrase').placeholder=tr(cmd===':say'?'Текст для озвучивания':'Например, какая сегодня погода');
     const repeat={all:'Каждый день',work:'По будням',weekend:'По выходным'}[key] || selected.map(i=>DAYN[i]).join(', ');
     const at=time($('#jTime').value);
-    $('#schedulePreview').textContent= !repeat?'Выберите дни недели':!at?'Введите время в формате ЧЧ:ММ':repeat.split(', ').map(tr).join(', ')+(english()?' at ':' в ')+at;
+    $('#schedulePreview').textContent= !repeat?tr('Выберите дни недели'):!at?tr('Введите время в формате ЧЧ:ММ'):repeat.split(', ').map(tr).join(', ')+(english()?' at ':' в ')+at;
     const day=new Date();
     $('#rmDate').min=iso(day);
     const today=iso(day);
@@ -144,9 +144,9 @@ window.schedulePanel = ({$, S, api, ui, esc, timersHtml, jobsHtml, DAYN}) => {
     $('#jCmd').value=job?.cmd||(job?.say?':say':'');
     $('#jPhrase').value=job?.say||job?.phrase||'';
     setDays(job?.days||presets.work);
-    $('#jobHeading').textContent=job?'Изменить задачу':'Новая задача';
+    $('#jobHeading').textContent=tr(job?'Изменить задачу':'Новая задача');
     $('#jReset').hidden=!job;
-    $('[data-act=jadd]').textContent=job?'Сохранить':'Добавить задачу';
+    $('[data-act=jadd]').textContent=tr(job?'Сохранить':'Добавить задачу');
     update();
     if (job) $('#jName').focus();
   }
@@ -156,6 +156,7 @@ window.schedulePanel = ({$, S, api, ui, esc, timersHtml, jobsHtml, DAYN}) => {
     S.sched=r;
     if ($('#timerBox')) $('#timerBox').innerHTML=timersHtml();
     if ($('#jobBox')) $('#jobBox').innerHTML=jobsHtml();
+    translatePanel(box);
     return true;
   }
   box.addEventListener('click',e=>{
@@ -200,7 +201,7 @@ window.schedulePanel = ({$, S, api, ui, esc, timersHtml, jobsHtml, DAYN}) => {
         const old=S.sched.jobs.find(j=>j.id===f.dataset.jobId);
         if(f.dataset.jobId && !old)return ui.toast('Эта задача уже удалена','error');
         const action=$('#jCmd').value, phrase=$('#jPhrase').value.trim();
-        const job={id:old?.id,name:$('#jName').value.trim()||'Задача',time:time(input.value),days:days(),enabled:old?.enabled??true,
+        const job={id:old?.id,name:$('#jName').value.trim()||tr('Задача'),time:time(input.value),days:days(),enabled:old?.enabled??true,
           cmd:action===':say'?'':action,say:action===':say'?phrase:'',phrase:action?'':phrase};
         if(refresh(await api.save_job(job))){
           if($('#jobForm')===f)edit(null);

@@ -23,6 +23,7 @@ class Desktop:
 
     def configure(self):
         self.close()
+        en = self.api._cfg.get("ui_language") == "en"
         key = self.api._cfg["hotkey"].strip()
         if key:
             try:
@@ -31,7 +32,7 @@ class Desktop:
                 self.keys.start()
             except Exception:
                 self.keys = None
-                self.api._notify("Не удалось назначить сочетание клавиш","error")
+                self.api._notify("Could not register shortcut" if en else "Не удалось назначить сочетание клавиш","error")
         if self.api._cfg["tray"]:
             try:
                 import pystray
@@ -40,11 +41,11 @@ class Desktop:
                 pen = ImageDraw.Draw(img)
                 pen.ellipse((6,6,58,58),outline="#45dcff",width=6)
                 pen.ellipse((22,22,42,42),fill="#a5efff")
-                menu = pystray.Menu(pystray.MenuItem("Открыть", self.show, default=True),
-                                    pystray.MenuItem("Остановить",self.api.stop),
-                                    pystray.MenuItem("Выход",lambda: self.api._window.destroy()))
-                self.icon = pystray.Icon("Assistant",img,"Ассистент",menu)
+                menu = pystray.Menu(pystray.MenuItem("Open" if en else "Открыть", self.show, default=True),
+                                    pystray.MenuItem("Stop" if en else "Остановить",self.api.stop),
+                                    pystray.MenuItem("Exit" if en else "Выход",lambda: self.api._window.destroy()))
+                self.icon = pystray.Icon("Assistant",img,"Assistant" if en else "Ассистент",menu)
                 threading.Thread(target=self.icon.run,daemon=True).start()
             except Exception:
                 self.icon = None
-                self.api._notify("Не удалось создать значок в трее","error")
+                self.api._notify("Could not create tray icon" if en else "Не удалось создать значок в трее","error")

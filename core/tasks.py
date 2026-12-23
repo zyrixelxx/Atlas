@@ -25,7 +25,7 @@ def outcome(message, completed=0):
         return Result("cancelled", text)
     if not text or text.startswith(("Этот файл хранит ключи", "Яркость программно не меняется", "Доступно только", "Яркость меняется только", "Windows only", "Команда выполняется дольше", "Command timed out", "Системные папки", "Корень диска", "Не " , "Нет ", "Ошибка", "Нельзя ", "Проверьте выражение", "На ноль ", "Неизвест", "Такую валюту", "Запрос отклон", "Неверн", "Неизвестн", "Файла нет",
                                     "Фрагмент old не найден", "Укажите", "Запись памяти отключена",
-                                    "Failed", "Bad arguments", "Unknown", "No such", "Not found")):
+                                    "Could not", "Cannot ", "Check the expression", "Incompatible units", "Enter a valid date", "Timer: 1 second", "That time has already passed", "I did not get when", "Failed", "Bad arguments", "Unknown", "No such", "Not found")):
         return Result("partial" if completed else "failed", text or "Нет подтверждения выполнения.", error=text or "empty")
     return Result("success", text)
 

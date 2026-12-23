@@ -48,6 +48,8 @@ class Agent(Prompt, Generation):
     # ---- живое приветствие ----
     def _quip(self, text, kind, has_news):
         """Одна-две остроумные фразы от модели; при любой неудаче — запасная реплика."""
+        if self.cfg.get("language") == "en":
+            return "I'm here." if kind == "ping" else ("Welcome back. Here are the headlines." if has_news else "Hello. How can I help?")
         per_id, per = personas.current(self.cfg)
         title = per.get("title") or ""
         try:
@@ -93,7 +95,7 @@ class Agent(Prompt, Generation):
         line = self._quip(text, kind, shown)
         if rows:
             head = re.sub(r"\s+[-–—]\s+[^-–—]{2,40}$", "", rows[0]["title"]).strip()
-            line += f" Главное на сейчас: {head}."
+            line += f" Top story: {head}." if self.cfg.get("language")=="en" else f" Главное на сейчас: {head}."
         self._say_result(line)
         self._remember(text, line)
         return True

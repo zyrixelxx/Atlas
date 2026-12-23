@@ -7,7 +7,7 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
   const field = (name,control) => '<div class="field"><label>'+name+'</label>'+control+'</div>';
   const section = (name,content) => '<div class="sec"><h4>'+name+'</h4>'+content+'</div>';
   const status = {success:'Выполнено',failed:'Ошибка',partial:'Частично',cancelled:'Отменено'};
-  const localTime = date => new Date(date.replace(' ','T')+'Z').toLocaleString('ru-RU');
+  const localTime = date => new Date(date.replace(' ','T')+'Z').toLocaleString(english()?'en-US':'ru-RU');
   const yes = v => v ? 'Да' : 'Нет';
   const pick = (key,opts) => sel(key,S.cfg[key],opts);
   async function load() {
@@ -21,6 +21,7 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
   function setup(c) {
     const models=new Set([...S.health.models,c.model].filter(Boolean));
     return section('Первый запуск', '<p class="hint">Эти параметры можно изменить в любое время. Если список моделей пуст, откройте раздел «Модель» и скачайте модель.</p>'+
+      field('Язык ответов и распознавания','<div class="language-actions">'+btn('ru','Оба на русском')+btn('en','Оба на английском')+'</div>')+
       field('Модель Ollama',pick('model',[['','Не выбрана'],...[...models].map(m=>[m,m])]))+
       field('Микрофон',sel('mic_device',c.mic_device??'',[['','Системный'],...S.mics.map(m=>[m.id,m.name])],'micid'))+
       field('Распознавание',pick('stt_engine',[['whisper','Whisper · локально'],['google','Google · аудио в облаке']]))+
@@ -50,11 +51,17 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
       section('История','<div class="data-row"><input id="query" type="search" class="in" placeholder="Поиск по словам" value="'+esc(S.query||'')+'">'+btn('search','Найти')+'</div>'+
       '<div class="data-actions">'+btn('history','Удалить историю')+btn('memory','Очистить память')+btn('logs','Очистить журналы')+'</div><p class="hint">Очистка относится к активному профилю. Исходные файлы до переноса и резервные копии остаются на диске.</p>'+
       '<div id="archiveList">'+(!a.history.length?'<p class="hint">'+(S.query?'Совпадений нет':'Здесь появятся сохранённые сообщения')+'</p>':'')+a.history.slice().reverse().map(m=>'<div class="archive-msg"><small>'+(m.role==='user'?'Вы':'Ассистент')+'</small><div class="md">'+(m.role==='user'?esc(m.content).replaceAll('\\n','<br>'):md(m.content))+'</div></div>').join('')+'</div>')+
-      section('Последние задачи',a.tasks.map(([date,state,time,msg])=>'<div class="data-row"><small>'+esc(localTime(date))+' · '+esc(status[state]||state)+' · '+time.toFixed(2)+' с</small><span>'+esc(msg)+'</span></div>').join(''));
+      section('Последние задачи',a.tasks.map(([date,state,time,msg])=>'<div class="data-row"><small>'+esc(localTime(date))+' · '+esc(tr(status[state]||state))+' · '+time.toFixed(2)+' '+tr('с')+'</small><span>'+esc(msg)+'</span></div>').join(''));
   }
   $('#tabContent').addEventListener('click',async e=>{
     const k=e.target.dataset.work;
     if(!k)return;
+    if(k==='ru'||k==='en'){
+      await patch({language:k,stt_language:k});
+      ui.toast('Языки обновлены','ok');
+      markLanguages();
+      return;
+    }
     if(k==='done') {
       if($('#personaChoice').value!==S.cfg.persona)await api.select_persona($('#personaChoice').value);
       await patch({setup_done:true});$('#overlay').hidden=true;return;
@@ -91,7 +98,7 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
   });
   $('#mini').onclick=async()=>{
     const on=document.body.classList.toggle('mini');
-    $('#mini').textContent=on?'Развернуть':'Мини';
+    $('#mini').textContent=tr(on?'Развернуть':'Мини');
     await api.compact(on);
   };
   $('#tray').onclick=()=>api.to_tray();
@@ -101,5 +108,8 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
   mic.onpointerdown=()=>$('#btnMic').dispatchEvent(new Event('pointerdown'));
   mic.onpointerup=mic.onpointerleave=()=>$('#btnMic').dispatchEvent(new Event('pointerup'));
   $('[data-work=stop]').onclick=()=>$('#btnStop').click();
-  return {load,setup,archive,health};
+  function markLanguages(){
+    for(const key of ['ru','en'])document.querySelector('[data-work='+key+']')?.setAttribute('aria-pressed',String(S.cfg.language===key && S.cfg.stt_language===key));
+  }
+  return {load,setup,archive,health,markLanguages};
 };

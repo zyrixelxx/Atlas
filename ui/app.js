@@ -29,7 +29,7 @@ const log = $('#log');
 
 /* ---------- форматирование (Markdown) и копирование ---------- */
 function codeBlock(b) {
-  return `<div class="code"><div class="code-h"><span>${esc(b.lang || 'код')}</span><span class="grow"></span><button type="button" class="cp">Копировать</button></div><pre><code>${esc(b.code)}</code></pre></div>`;
+  return `<div class="code"><div class="code-h"><span>${esc(b.lang || 'код')}</span><span class="grow"></span><button type="button" class="cp">${tr('Копировать')}</button></div><pre><code>${esc(b.code)}</code></pre></div>`;
 }
 function md(src) {
   const blocks = [], inl = [];
@@ -72,7 +72,7 @@ document.addEventListener('click', async e => {
   else if (b.dataset.text !== undefined) txt = b.dataset.text;
   else txt = b.closest('.code').querySelector('pre code').textContent;
   const old = b.textContent, ok = await copyText(txt);
-  b.textContent = ok ? 'Скопировано ✓' : 'Не удалось'; setTimeout(() => b.textContent = old, 1400);
+  b.textContent = ok ? tr('Скопировано ✓') : tr('Не удалось'); setTimeout(() => b.textContent = old, 1400);
 });
 
 /* ---------- чат ---------- */
@@ -99,10 +99,10 @@ function finishAssistant(m) {
   if (m.dataset.model && m._raw && !m.querySelector('.mbadge')) { const b = document.createElement('div'); b.className = 'mbadge'; b.textContent = m.dataset.model; m.appendChild(b); }
   if (m._raw && !m.querySelector('.marks')) {
     const r = document.createElement('div'); r.className = 'marks'; r.title = 'Пометить ответ — попадёт в журнал (Настройки → Общее → Журнал диалога)';
-    r.innerHTML = '<button type="button" class="mk" data-k="bred">бред</button><button type="button" class="mk" data-k="lie">врёт</button><button type="button" class="mk" data-k="wrong">не так</button>'; m.appendChild(r);
+    r.innerHTML = '<button type="button" class="mk" data-k="bred">бред</button><button type="button" class="mk" data-k="lie">врёт</button><button type="button" class="mk" data-k="wrong">не так</button>'; m.appendChild(r); translatePanel(m);
   }
   if (m._raw && !m.querySelector('.copy-msg')) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'cp copy-msg'; b.textContent = 'Копировать'; m.appendChild(b);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'cp copy-msg'; b.textContent = tr('Копировать'); m.appendChild(b);
   }
 }
 /* ---------- эмоции: какое лицо показать по смыслу текста ---------- */
@@ -143,7 +143,7 @@ const ui = window.ui = {
     if (m._raw && S.srcs && S.srcs.length && !m.querySelector('.srcs')) {
       const r = document.createElement('div'); r.className = 'srcs';
       r.innerHTML = S.srcs.slice(0, 4).map(x => `<a href="#" data-url="${esc(x.url)}" title="${esc(x.url)}">${esc((x.title || x.url).slice(0, 48))}</a>`).join('');
-      m.appendChild(r); S.srcs = null;
+      m.appendChild(r); translatePanel(m); S.srcs = null;
     }
     const d = m.querySelector('details.think');
     if (d) d.querySelector('summary').textContent = 'Размышления · ' + (m._think.trim().split(/\s+/).length) + ' сл.';
@@ -155,7 +155,7 @@ const ui = window.ui = {
   confirmDone() { $('#confirmBox').hidden = true; },
   focusInput(){ $('#input').focus(); },
   taskDone(task){setBusy(document.body.dataset.state==="speaking");if(task.status==='partial'||task.status==='cancelled')ui.toast(task.message,'info');},
-  step(n,name){ui.setState('executing');setBusy(true);$('#stateText').textContent='Шаг '+n+' · '+(TOOL_LABEL[name]||name);},
+  step(n,name){ui.setState('executing');setBusy(true);$('#stateText').textContent=tr('Шаг')+' '+n+' · '+tr(TOOL_LABEL[name]||name);},
   card(name,text){add('result-card','<b>'+esc(TOOL_LABEL[name]||name)+'</b><br>'+esc(text));},
   addTool(name, args) {
     const a = Object.entries(args || {}).filter(([k, v]) => v !== '' && v !== false && !['content', 'old', 'new'].includes(k)).map(([, v]) => String(v).slice(0, 80)).join(', ');
@@ -163,7 +163,7 @@ const ui = window.ui = {
   },
   console(cmd, out, code, label) {
     const d = add('console code', `<div class="code-h"><span>${esc(label || 'PowerShell')}</span><span class="grow"></span><button type="button" class="cp" data-k="cmd">${label ? 'Копировать' : 'Копировать команду'}</button><button type="button" class="cp" data-k="out">${label ? 'Копировать изменения' : 'Копировать вывод'}</button></div><pre class="cmd"></pre><pre class="out"></pre>`);
-    d.querySelector('.cmd').textContent = (label ? '' : '$ ') + cmd; d.querySelector('.out').textContent = out || '(пусто)';
+    d.querySelector('.cmd').textContent = (label ? '' : '$ ') + cmd; d.querySelector('.out').textContent = out || tr('(пусто)');
     d.querySelector('[data-k=cmd]').dataset.text = cmd; d.querySelector('[data-k=out]').dataset.text = out || '';
   },
   setState(s) {
@@ -191,7 +191,7 @@ const ui = window.ui = {
     }
   },
   toast(msg, kind = 'info') {
-    const d = document.createElement('div'); d.className = 'toast ' + kind; d.textContent = msg; $('#toasts').appendChild(d);
+    const d = document.createElement('div'); d.className = 'toast ' + kind; d.textContent = tr(msg); $('#toasts').appendChild(d);
     setTimeout(() => d.remove(), kind === 'error' ? 10000 : 5200);
   },
   ready(hasModels, model, alive) {
@@ -208,13 +208,13 @@ const ui = window.ui = {
   voiceProgress(id, d, t) {
     const p = t ? Math.round(d / t * 100) : 0; S.vprog[id] = p;
     const pill = $('#dlPill');
-    if (t && d < t) { pill.hidden = false; pill.textContent = 'загрузка голоса ' + p + '%'; } else { pill.hidden = true; }
+    if (t && d < t) { pill.hidden = false; pill.textContent = tr('загрузка голоса')+' ' + p + '%'; } else { pill.hidden = true; }
     const el = $(`[data-vprog="${id}"]`); if (el) el.querySelector('i').style.width = p + '%';
   },
   confirm(cid, cmd, danger, kind) {
     const f = kind === 'file', ac = kind === 'action'; $('#confirmTitle').textContent = f ? 'Разрешить действие с файлами?' : ac ? 'Подтвердите действие' : 'Выполнить команду?'; $('#confirmYes').textContent = f ? 'Разрешить' : 'Выполнить';
     $('#confirmWarn').textContent = f ? 'Действие может удалить или перезаписать данные.' : ac ? 'Это повлияет на компьютер. Можно ответить голосом: «да» или «нет».' : 'Команда выглядит опасной: она может удалить данные или выключить систему.';
-    $('#confirmCmd').textContent = cmd; $('#confirmWarn').hidden = !danger; $('#confirmBox').hidden = false;
+    translatePanel($('#confirmBox')); $('#confirmCmd').textContent = cmd; $('#confirmWarn').hidden = !danger; $('#confirmBox').hidden = false;
     const done = ok => { $('#confirmBox').hidden = true; api.confirm_result(cid, ok); };
     $('#confirmYes').onclick = () => done(true); $('#confirmNo').onclick = () => done(false); $('#confirmYes').focus();
   }
@@ -277,7 +277,18 @@ $('#btnClear').onclick = () => { api.clear_chat(); log.innerHTML = ''; showEmpty
 $('#btnSettings').onclick = () => openSettings();
 $('#modelChip').onclick = () => openSettings('model');
 $('#weatherChip').onclick = loadWeather;
-addEventListener('keydown', e => { if (e.key === 'Escape') { $('#overlay').hidden = true; } });
+addEventListener('keydown', e => {
+  if($('#overlay').hidden||!$('#confirmBox').hidden||e.defaultPrevented)return;
+  const search=$('#setSearch');
+  if(e.ctrlKey && e.code==='KeyF'){e.preventDefault();search.focus();search.select();}
+  if(e.key==='Enter' && e.target===search && search.value.trim()){
+    e.preventDefault();$('#searchResults button')?.click();
+  }
+  if(e.key==='Escape'&&!document.querySelector('.time-picker:popover-open')){
+    if(search.value){e.preventDefault();search.value='';filterSettings();return;}
+    $('#overlay').hidden=true;$('#btnSettings').focus();
+  }
+});
 
 /* ---------- внешний вид ---------- */
 function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -293,7 +304,7 @@ function applyLook() {
   const type = c.avatar_type || 'reactor';
   avatar.setStyle(type === 'reactor' ? (c.reactor_shape && c.reactor_shape !== 'auto' ? c.reactor_shape : (c.voice_profile || 'jarvis')) : type);
   avatar.setFace(c.face_kind || 'auto');
-  $('#brandName').textContent = c.assistant_name || 'Джарвис';
+  $('#brandName').textContent = tr(c.assistant_name || 'Джарвис');
   document.title = c.assistant_name || 'Ассистент';
 }
 function refreshChips() {
@@ -303,7 +314,7 @@ function refreshChips() {
   const sm = c.main_provider && c.main_provider !== 'ollama' ? ((c.cloud_models || {})[c.main_provider] || pv(c.main_provider).smart || '') : c.model;
   const smart = sm ? (c.main_provider && c.main_provider !== 'ollama' ? `${short(c.main_provider)} · ${sm}` : sm) : '';
   const dual = c.dual_mode && (c.fast_model || (c.fast_provider && c.fast_provider !== 'ollama'));
-  m.textContent = smart ? (dual ? '⚡+ ' + smart : smart) : 'выберите модель';
+  m.textContent = smart ? (dual ? '⚡+ ' + smart : smart) : tr('выберите модель');
   m.title = dual ? `Быстрая: ${c.fast_model || pv(c.fast_provider).fast || '?'} · Умная: ${smart}` : '';
   m.classList.toggle('warn', !smart);
 }
@@ -315,12 +326,20 @@ async function patch(p) { S.cfg = await api.set_config(p); applyLook(); refreshC
 
 /* ---------- настройки ---------- */
 function openSettings(tab) { $('#setSearch').value=''; filterSettings();
-  $('#overlay').hidden = false; if (tab) S.tab = tab; renderTabs(); loadTab();
+  $('#overlay').hidden = false; if (tab) S.tab = tab; renderTabs(); showPanel();
 }
 $('#btnCloseSettings').onclick = () => $('#overlay').hidden = true;
 $('#overlay').addEventListener('mousedown', e => { if (e.target.id === 'overlay') $('#overlay').hidden = true; });
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tab; $('.tab-body').scrollTop=0; S.cmdEdit = null; $('#setSearch').value = ''; filterSettings(); renderTabs(); loadTab(); } });
-function renderTabs() { $('#pageTitle').textContent=document.querySelector('[data-tab="'+S.tab+'"]').textContent; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab)); }
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tab; $('.tab-body').scrollTop=0; S.cmdEdit = null; $('#setSearch').value = ''; filterSettings(); renderTabs(); showPanel(); } });
+function renderTabs() { $('#pageTitle').textContent=document.querySelector('[data-tab="'+S.tab+'"]').textContent; document.querySelectorAll('#tabs button').forEach(b => {const on=b.dataset.tab===S.tab;b.classList.toggle('on',on);b.setAttribute('aria-current',on?'page':'false');if(on)b.scrollIntoView({block:'nearest',inline:'nearest'});}); }
+async function showPanel(){
+  const key=S.tab, box=$('#tabContent');
+  box.textContent=english()?'Loading…':'Загрузка…';
+  try {await loadTab();}
+  catch(error){
+    if(S.tab===key)box.textContent=(english()?'Could not load settings. ':'Не удалось открыть настройки. ')+error.message;
+  }
+}
 async function loadTab() {
   const requested=S.tab;
   if (['setup','health','archive'].includes(S.tab)) {
@@ -366,7 +385,7 @@ function mountPreviews() {
 function render() {
   const box = $('#tabContent'), c = S.cfg;
   const y = { ...workspace, model: tabModel, persona: tabPersona, cmd: tabCmd, sched: tabSched, src: tabSrc, voice: tabVoice, listen: tabListen, look: tabLook, me: tabMe }[S.tab];
-  const top = $('.tab-body').scrollTop; box.innerHTML = y(c); translatePanel(box); $('.tab-body').scrollTop = top; filterSettings();
+  const top = $('.tab-body').scrollTop; box.innerHTML = y(c); workspace.markLanguages(); translatePanel(box); $('.tab-body').scrollTop = top; filterSettings();
   if (S.tab==='sched') schedule.update();
   if (S.tab === 'look') mountPreviews(); else if (pvAvatars.length) { pvAvatars.forEach(a => a.destroy()); pvAvatars = []; }
 }
@@ -647,18 +666,19 @@ const DAYN = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const EDITIONS = [['UA:ru', 'Украина (русский)'], ['UA:uk', 'Украина (украинский)'], ['RU:ru', 'Россия'], ['PL:pl', 'Польша'], ['DE:de', 'Германия'], ['GB:en', 'Великобритания'], ['US:en', 'США']];
 function leftTxt(sec) {
   sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), r = sec % 60;
+  if(english())return h?h+' h '+m+' min':m?m+' min '+r+' s':r+' s';
   return h ? `${h} ч ${String(m).padStart(2, '0')} мин` : m ? `${m} мин ${String(r).padStart(2, '0')} с` : `${r} с`;
 }
 function timersHtml() {
   const D = S.sched; if (!D) return '';
   if (!D.timers.length) return '<p class="hint">Активных таймеров нет. Скажите «поставь таймер на 10 минут» или «напомни через час позвонить маме».</p>';
-  return D.timers.map(t => `<div class="cmd-row"><div class="nm">${esc(t.label || 'Таймер')}<span class="badge rec">${t.kind === 'reminder' ? 'напоминание' : 'таймер'}</span></div><div class="meta">${esc(t.when)} · осталось <b data-due="${t.due}">${leftTxt(t.due - Date.now() / 1000)}</b></div>
+  return D.timers.map(t => `<div class="cmd-row"><div class="nm">${esc(t.label || tr('Таймер'))}<span class="badge rec">${t.kind === 'reminder' ? 'напоминание' : 'таймер'}</span></div><div class="meta">${esc(english()?new Date(t.due*1000).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}):t.when)} · ${english()?'remaining':'осталось'} <b data-due="${t.due}">${leftTxt(t.due - Date.now() / 1000)}</b></div>
     <div class="acts"><button type="button" class="btn ghost sm danger" data-act="tdel" data-id="${esc(t.id)}" title="Отменить">✕</button></div></div>`).join('');
 }
 function jobsHtml() {
   const D = S.sched; if (!D) return '';
   if (!D.jobs.length) return '<p class="hint">Расписание пустое. Добавьте задачу ниже или скажите «каждый день в 9 утра открывай почту».</p>';
-  return D.jobs.map(j => `<div class="cmd-row ${j.enabled ? '' : 'off'}"><div class="nm">${esc(j.time)} · ${esc(j.when)}</div><div class="meta">${esc(j.name)} — ${esc(j.target)}</div>
+  return D.jobs.map(j => `<div class="cmd-row ${j.enabled ? '' : 'off'}"><div class="nm">${esc(j.time)} · ${esc(english()&&!j.date?j.days.map(i=>tr(DAYN[i])).join(', '):j.when)}</div><div class="meta">${esc(j.name)} — ${esc(j.target)}</div>
     <div class="acts">${j.date?'':'<button type="button" class="btn ghost sm" data-edit="'+esc(j.id)+'">Изменить</button>'}<label class="sw"><input type="checkbox" aria-label="Включить задачу" data-act="jtog" data-id="${esc(j.id)}" ${j.enabled ? 'checked' : ''}><i></i></label><button type="button" class="btn ghost sm" data-act="jrun" data-id="${esc(j.id)}" title="Выполнить сейчас">▶</button><button type="button" class="btn ghost sm danger" data-act="jdel" data-id="${esc(j.id)}" title="Удалить">✕</button></div></div>`).join('');
 }
 const schedule=window.schedulePanel({$,S,api,ui,esc,timersHtml,jobsHtml,DAYN});
@@ -672,11 +692,11 @@ function tabSrc(c) {
   <div class="sec"><h4>Новости</h4>
     <div class="field"><label>Редакция Google News<small>Страна и язык главных новостей и поиска по новостям</small></label>${sel('news_edition', c.news_edition, EDITIONS)}</div>
     <label>Свои RSS-ленты — по одной в строке: «Название | адрес»</label>
-    <textarea class="in" id="srcFeeds" placeholder="BBC Русская служба | https://feeds.bbci.co.uk/russian/rss.xml">${esc(feeds)}</textarea>
+    <textarea class="in" id="srcFeeds" placeholder="BBC News | https://feeds.bbci.co.uk/news/rss.xml">${esc(feeds)}</textarea>
     <p class="hint">Название можно произносить частично: «новости из ленты BBC».</p></div>
   <div class="sec"><h4>Telegram-каналы</h4>
     <label>Каналы — по одному в строке: «Как называть | имя_канала»</label>
-    <textarea class="in" id="srcTg" placeholder="Мои новости | durov">${esc(tg)}</textarea>
+    <textarea class="in" id="srcTg" placeholder="News | durov">${esc(tg)}</textarea>
     <p class="hint">Работает для публичных каналов с веб-страницей t.me/s/имя. Имя можно писать как @имя или ссылкой. Закрытые каналы недоступны.</p></div>
   <div class="sec"><h4>Википедия</h4>
     <div class="field"><label>Язык статей<small>Если статьи нет, ищет в английской</small></label>${sel('wiki_lang', c.wiki_lang, [['auto', 'Как язык ассистента'], ['ru', 'Русский'], ['uk', 'Украинский'], ['en', 'Английский']])}</div></div>
@@ -705,13 +725,13 @@ $('#tabContent').addEventListener('click', async e => {
   switch (b.dataset.act) {
     case 'tdel': refresh(await api.cancel_timer(id)); break;
     case 'jtog': refresh(await api.toggle_job(id, b.checked)); break;
-    case 'jrun': await api.run_job_now(id); ui.toast('Запускаю…', 'info'); break;
-    case 'jdel': if (confirm('Удалить задачу из расписания?')) {
+    case 'jrun': await api.run_job_now(id); ui.toast(tr('Запускаю…'), 'info'); break;
+    case 'jdel': if (confirm(tr('Удалить задачу из расписания?'))) {
       refresh(await api.delete_job(id)); if($('#jobForm')?.dataset.jobId===id) schedule.edit(null);
     } break;
     case 'xsave': { const v = $('#xKey').value.trim(); if (!v) break; await api.set_api_key('x_bearer', v); S.srcx = await api.sources_state(); ui.toast('Токен сохранён', 'ok'); render(); break; }
     case 'xdel': await api.set_api_key('x_bearer', ''); S.srcx = await api.sources_state(); render(); break;
-    case 'srctest': { const out = $('#tsOut'); out.textContent = 'Запрашиваю…';
+    case 'srctest': { const out = $('#tsOut'); out.textContent = tr('Запрашиваю…');
       out.textContent = await api.test_source($('#tsSrc').value, $('#tsQ').value.trim(), $('#tsCh').value.trim()); break; }
   }
 });
@@ -726,6 +746,7 @@ setInterval(async () => {                       // отсчёт таймеров
   S.sched = r;
   if(jobsChanged && $('#jobBox')) $('#jobBox').innerHTML=jobsHtml();
   if (changed && $('#timerBox')) $('#timerBox').innerHTML = timersHtml();
+  if(changed||jobsChanged)translatePanel($('#tabContent'));
 }, 1000);
 /* ===== /sched+src ===== */
 
@@ -787,14 +808,14 @@ $('#tabContent').addEventListener('click', async e => {
     case 'psave': { const e = S.pedit; const r = await api.save_persona({ id: e.id, name: $('#pName').value, title: $('#pTitle').value, voice: $('#pVoice').value, prompt: $('#pPrompt').value });
       S.pers = r; S.pedit = null; S.cfg = await api.get_config(); applyLook(); refreshChips(); ui.toast('Персонаж сохранён', 'ok'); render(); break; }
     case 'preset': S.pers = await api.reset_persona(S.pedit.id); S.pedit = null; S.cfg = await api.get_config(); applyLook(); render(); break;
-    case 'pdel': if (confirm('Удалить персонажа «' + S.pedit.name + '»?')) { S.pers = await api.delete_persona(S.pedit.id); S.pedit = null; S.cfg = await api.get_config(); applyLook(); refreshChips(); render(); } break;
+    case 'pdel': if (confirm(english()?'Delete persona “'+S.pedit.name+'”?':'Удалить персонажа «' + S.pedit.name + '»?')) { S.pers = await api.delete_persona(S.pedit.id); S.pedit = null; S.cfg = await api.get_config(); applyLook(); refreshChips(); render(); } break;
     case 'ptog': S.cmd = await api.toggle_pack(id, b.checked); render(); break;
     case 'kcmdtog': S.cmd = await api.toggle_command(id, b.checked); break;
     case 'ctog': S.cmd = await api.toggle_command(id, b.checked); render(); break;
     case 'pshow': S.open['pk-' + id] = !S.open['pk-' + id]; render(); break;
     case 'cnew': S.cmdEdit = blankCmd(); render(); break;
     case 'cedit': S.cmdEdit = JSON.parse(JSON.stringify(S.cmd.user.find(u => u.id === id))); S.cmdEdit.when = S.cmdEdit.when || { proc: '', title: '' }; render(); break;
-    case 'cdel': if (confirm('Удалить команду?')) { S.cmd = await api.delete_command(id); render(); } break;
+    case 'cdel': if (confirm(tr('Удалить команду?'))) { S.cmd = await api.delete_command(id); render(); } break;
     case 'cexamples': S.cmd = await api.add_examples(); render(); break;
     case 'ccancel': S.cmdEdit = null; render(); break;
     case 'csave': { const E = S.cmdEdit; E.phrases = E.phrases.map(x => x.trim()).filter(Boolean);
@@ -805,20 +826,21 @@ $('#tabContent').addEventListener('click', async e => {
     case 'adel': S.cmdEdit.actions.splice(+id, 1); render(); break;
     case 'aup': { const A = S.cmdEdit.actions, i = +id; if (i > 0) { [A[i - 1], A[i]] = [A[i], A[i - 1]]; render(); } break; }
     case 'adown': { const A = S.cmdEdit.actions, i = +id; if (i < A.length - 1) { [A[i + 1], A[i]] = [A[i], A[i + 1]]; render(); } break; }
-    case 'detect': { b.disabled = true; $('#detectOut').textContent = 'Переключитесь на нужное окно… 3 секунды'; const w = await api.detect_window(); b.disabled = false;
+    case 'detect': { b.disabled = true; $('#detectOut').textContent = tr('Переключитесь на нужное окно… 3 секунды'); const w = await api.detect_window(); b.disabled = false;
       S.cmdEdit.when = { proc: w.proc || '', title: S.cmdEdit.when && S.cmdEdit.when.title || '' }; $('#detectOut').textContent = `Окно: ${w.proc} — ${w.title.slice(0, 50)}`; render(); break; }
     case 'ctest': { const t = $('#testPhrase').value.trim(); if (!t) break; const r = await api.test_phrase(t);
       $('#testOut').innerHTML = r.length ? r.map(x => `<div class="test-res"><span class="k">«${esc(x.part)}»</span> → ${x.kind === 'command' ? `команда <b>${esc(x.name)}</b>${x.danger ? ' <span class="badge tight">спросит подтверждение</span>' : ''}${Object.keys(x.slots).length ? ' · ' + esc(JSON.stringify(x.slots)) : ''}<br>${x.actions.map(esc).join('<br>')}` : x.kind === 'builtin' ? `встроенная функция <b>${esc(x.name)}</b>` : '<i>не распознано — ответит нейросеть</i>'}</div>`).join('') : '';
+      translatePanel($('#testOut'));
       break; }
     case 'recstart': recStart(); break;
     case 'recstop': { clearInterval(S.recTimer); recDone(await api.record_stop()); break; }
-    case 'pull': S.pull[id] = { status: 'начинаю…', d: 0, t: 0 }; api.pull_model(id); render(); break;
-    case 'pullcustom': { const n = $('#customModel').value.trim(); if (n) { S.pull[n] = { status: 'начинаю…', d: 0, t: 0 }; api.pull_model(n); render(); } break; }
+    case 'pull': S.pull[id] = { status: tr('начинаю…'), d: 0, t: 0 }; api.pull_model(id); render(); break;
+    case 'pullcustom': { const n = $('#customModel').value.trim(); if (n) { S.pull[n] = { status: tr('начинаю…'), d: 0, t: 0 }; api.pull_model(n); render(); } break; }
     case 'cancel': api.cancel_pull(id); break;
     case 'select': await api.select_model(id); break;
-    case 'del': if (confirm('Удалить модель ' + id + ' с диска?')) await api.delete_model(id); break;
-    case 'autopick': { b.disabled = true; const r = await api.auto_pick_model(); if (r && !r.ok) ui.toast(r.error, 'error'); else if (r) ui.toast(r.installed ? 'Выбрана модель ' + r.model : 'Скачиваю ' + r.model + '…', 'info'); loadModels(); break; }
-    case 'rescan': { b.disabled = true; b.textContent = 'Проверяю…'; S.models = await api.rescan_hardware(); render(); break; }
+    case 'del': if (confirm(english()?'Delete '+id+' from disk?':'Удалить модель ' + id + ' с диска?')) await api.delete_model(id); break;
+    case 'autopick': { b.disabled = true; const r = await api.auto_pick_model(); if (r && !r.ok) ui.toast(r.error, 'error'); else if (r) ui.toast(r.installed ? tr('Выбрана модель')+' ' + r.model : tr('Скачиваю')+' ' + r.model + '…', 'info'); loadModels(); break; }
+    case 'rescan': { b.disabled = true; b.textContent = tr('Проверяю…'); S.models = await api.rescan_hardware(); render(); break; }
     case 'seg': await patch({ [b.dataset.key]: id }); if (['mem_mode'].includes(b.dataset.key)) loadModels(); else render(); break;
     case 'atype': await patch({ avatar_type: id }); render(); break;
     case 'rshape': await patch({ reactor_shape: id }); render(); break;
@@ -830,11 +852,11 @@ $('#tabContent').addEventListener('click', async e => {
     case 'cmodels': { b.disabled = true; const r = await api.cloud_models(id); if (r.ok) { S.cloudModels[id] = r.models; ui.toast(`Моделей у провайдера: ${r.models.length}`, 'ok'); } else ui.toast(r.error, 'error'); render(); break; }
     case 'ptest': { const smart = id === 'smart', pid = smart ? S.cfg.main_provider : S.cfg.fast_provider; if (pid === 'ollama') { ui.toast('Это локальная модель — проверка не нужна', 'info'); break; }
       const model = smart ? ((S.cfg.cloud_models || {})[pid] || provOf(pid).smart) : (S.cfg.fast_model || provOf(pid).fast); b.disabled = true; b.textContent = '…';
-      const r = await api.test_provider(pid, model); ui.toast(r.ok ? 'Работает: ' + r.msg : r.msg, r.ok ? 'ok' : 'error'); render(); break; }
-    case 'startollama': b.textContent = 'Запускаю…'; await api.start_ollama(); loadModels(); break;
+      const r = await api.test_provider(pid, model); ui.toast(r.ok ? tr('Работает:')+' ' + r.msg : r.msg, r.ok ? 'ok' : 'error'); render(); break; }
+    case 'startollama': b.textContent = tr('Запускаю…'); await api.start_ollama(); loadModels(); break;
     case 'profile': { await patch({ voice_profile: id }); loadVoices(); break; }
-    case 'engine': api.install_engine(); b.disabled = true; b.textContent = 'Скачиваю…'; break;
-    case 'getvoice': api.install_voice(id); b.disabled = true; b.textContent = 'Скачиваю…'; break;
+    case 'engine': api.install_engine(); b.disabled = true; b.textContent = tr('Скачиваю…'); break;
+    case 'getvoice': api.install_voice(id); b.disabled = true; b.textContent = tr('Скачиваю…'); break;
     case 'customvoice': { const u = $('#customVoice').value.trim(); if (u) api.install_custom_voice(u); break; }
     case 'testvoice': api.test_voice(); break;
     case 'theme': await patch({ theme: id, accent: '' }); render(); break;
@@ -845,15 +867,18 @@ $('#tabContent').addEventListener('click', async e => {
     case 'openproblems': api.open_chatlog('problems'); break;
     case 'openlogdir': api.open_logdir(); break;
     case 'mictest': {
-      const r = $('#micResult'); r.hidden = false; r.textContent = 'Говорите сейчас… (4 секунды; при первой проверке сначала загрузится модель речи)'; b.disabled = true;
+      const r = $('#micResult'); r.hidden = false; r.textContent = english()?'Speak now for four seconds. First use may require a model download.':'Говорите сейчас… (4 секунды; при первой проверке сначала загрузится модель речи)'; b.disabled = true;
       let res; try { res = await api.mic_test(); } catch (e) { res = { error: String(e) }; }
       b.disabled = false;
       const lines = [];
-      if (res.error) lines.push('Ошибка: ' + res.error);
+      if (res.error) lines.push(tr('Ошибка:')+' ' + res.error);
       else {
+        if(english())lines.push('Device: '+res.device+' ('+res.sr+' Hz)', 'Peak: '+res.peak+' · RMS: '+res.rms+(res.peak<.01?' — silent':res.peak>.98?' — clipping':' — signal detected'));
+        else {
         lines.push(`Устройство: ${res.device} (${res.sr} Гц)`);
         lines.push(`Уровень: пик ${res.peak}, средний ${res.rms}` + (res.peak < 0.01 ? ' — тишина' : res.peak > 0.98 ? ' — перегрузка, уменьшите усиление микрофона' : ' — сигнал есть'));
-        if (res.text !== undefined) lines.push('Распознано: ' + (res.text ? '«' + res.text + '»' : '(ничего)'));
+        }
+        if (res.text !== undefined) lines.push(tr('Распознано:')+' ' + (res.text ? '«' + res.text + '»' : tr('(ничего)')));
         if (res.hint) lines.push(res.hint);
       }
       r.textContent = lines.join('\n'); r.className = 'banner mic-res ' + (res.error || res.hint ? '' : 'ok'); break;
@@ -865,7 +890,7 @@ $('#tabContent').addEventListener('click', async e => {
 const workspace=window.workspace({S,api,ui,$,esc,md,sel,sw,rng,render,loadTab,patch,clearView:()=>{log.innerHTML='';showEmpty();}});
 async function boot() {
   const d = await api.init();
-  S.cfg = d.config || {}; setLocale(S.cfg.ui_language); S.profiles = d.profiles || {};
+  S.cfg = d.config || {}; setLocale(S.cfg.ui_language); renderTabs(); S.profiles = d.profiles || {};
   try { S.prov = await api.provider_state(); } catch (e) {}
   applyLook(); refreshChips(); micTitle();
   for (const m of (d.history || [])) { if (m.role === 'user') add('msg user', esc(m.content), true); else { const el = mkAssistant(-1, m.content); finishAssistant(el); } }
@@ -874,9 +899,10 @@ async function boot() {
 }
 document.querySelector('#uiLanguage').onchange=async e=>{
   await patch({ui_language:e.target.value});
-  setLocale(S.cfg.ui_language);
+  setLocale(S.cfg.ui_language); applyLook(); micTitle();
   clearEmpty();showEmpty();renderTabs();filterSettings();
-  if(S.tab==='sched')schedule.update();
+  if(S.tab==='sched'){schedule.update();schedule.refresh(await api.sched_state());}
+  if(S.tab==='cmd'&&!S.cmdEdit)await loadTab();
 };
 
 let booted = false;

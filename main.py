@@ -48,6 +48,7 @@ def main():
         api._cfg["private"] = True
         api._cfg["setup_done"] = False
         api._bootstrap = lambda: None
+        api._ensure_voice_pack = lambda: None
     window = webview.create_window("Ассистент", url=str(UI_DIR / "index.html"), js_api=api,
                                    hidden=smoke, width=1360, height=840, min_size=(390, 410), background_color="#050a12")
     api._window = window

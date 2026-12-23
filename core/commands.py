@@ -11,6 +11,7 @@ import time
 import uuid
 
 from . import packs as packmod
+from .english import PACK_NAMES, PHRASES
 from . import winctl
 from .tasks import outcome
 from .storage import BASE, read_json, write_json
@@ -270,9 +271,14 @@ class Engine:
             ok = self._when_ok(c.get("when"), win)
             if ok is False:
                 continue
-            for tpl in c.get("phrases", []):
+            patterns = c.get("phrases", [])
+            if src != "user" and c["id"] in PHRASES and re.search("[a-z]", t1):
+                patterns = [PHRASES[c["id"]], *patterns]
+            for tpl in patterns:
                 p = self._phrase(tpl)
                 if not p:
+                    continue
+                if src != "user" and tpl == PHRASES.get(c["id"]) and not p.rx.fullmatch(t1):
                     continue
                 m = p.match(t1) or (p.match(t2) if "{n}" in tpl else None)
                 if not m:
@@ -280,6 +286,8 @@ class Engine:
                 slots, score = m
                 key = (1 if ok else 0, 1 if src == "user" else 0, score, -sum(len(v) for v in slots.values()))
                 if best is None or key > best[0]:
+                    if src != "user" and tpl == PHRASES.get(c["id"]):
+                        c = dict(c, name=tpl.capitalize(), say="")
                     best = (key, c, slots)
         return (best[1], best[2]) if best else None
 
@@ -375,11 +383,16 @@ class Engine:
         return text_out or self.tools.t("Готово.", "Done."), chips
 
     @staticmethod
-    def describe(cmd, slots):
+    def describe(cmd, slots, english=False):
         lines = []
         for a in cmd.get("actions", []):
             a = Engine.subst(a, slots)
             t = a["type"]
+            if english:
+                detail = {"power":"op","cmd":"command","launch":"target","open_url":"url",
+                          "type":"text","hotkey":"keys","play_youtube":"query"}.get(t)
+                lines.append(t.replace("_", " ").capitalize() + (": " + str(a.get(detail, "")) if detail else ""))
+                continue
             lines.append({"power": lambda: {"shutdown": "Выключить компьютер", "restart": "Перезагрузить компьютер", "sleep": "Спящий режим",
                                             "logoff": "Выйти из системы", "lock": "Заблокировать", "cancel": "Отменить выключение"}.get(a.get("op"), a.get("op")),
                           "cmd": lambda: "Консоль: " + str(a.get("command", ""))[:120],
@@ -413,7 +426,7 @@ class Engine:
         if cancel is not None and cancel.is_set():
             return "Отменено."
         if (self.is_danger(cmd) and (self.cfg.get("cmd_confirm_danger", True) or cmd.get("confirm"))) and not force:
-            if not self.tools.confirm(self.describe(cmd, slots), True, "action"):
+            if not self.tools.confirm(self.describe(cmd, slots, self.cfg.get("ui_language") == "en"), True, "action"):
                 return None
         if chips_cb:
             chips_cb("command", {"name": cmd.get("name", "")})
@@ -500,6 +513,13 @@ class Engine:
                   "commands": [{"id": c["id"], "name": c["name"], "phrases": c["phrases"], "on": c["id"] not in dis,
                                 "danger": bool(c.get("danger")), "when": bool(c.get("when"))} for c in p["commands"]]}
                  for p in packmod.PACKS]
+        if self.cfg.get("ui_language") == "en":
+            for pack in packs:
+                pack["name"] = PACK_NAMES[pack["id"]]
+                for cmd in pack["commands"]:
+                    phrase = PHRASES[cmd["id"]]
+                    cmd.update(name=phrase.capitalize(), phrases=[phrase])
+                pack["desc"] = " · ".join(c["name"] for c in pack["commands"][:3])
         return {"packs": packs, "user": self.store.user, "recording": bool(self.recorder and self.recorder.active)}
 
     def test(self, text):
@@ -517,7 +537,7 @@ class Engine:
             f = self.find(part, win)
             if f:
                 c, slots = f
-                acts = [self.describe({"actions": [a], "name": ""}, slots).replace("«»:\n• ", "") for a in c.get("actions", [])]
+                acts = [self.describe({"actions": [a], "name": ""}, slots, self.cfg.get("ui_language") == "en").replace("«»:\n• ", "") for a in c.get("actions", [])]
                 out.append({"part": part, "kind": "command", "name": c["name"], "slots": slots, "actions": acts, "danger": self.is_danger(c)})
                 continue
             r = route(part)
