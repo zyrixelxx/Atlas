@@ -417,8 +417,7 @@ class Api(Preferences):
         uses = self._brain.uses_ollama()
         inst = []
         if uses:
-            if not self._llm.alive():
-                self._llm.ensure_running()
+            self._llm.ensure_running()
             inst = [m for m in self._llm.installed() if "cloud" not in m["name"].lower()]
             if not self._cfg["model"] and inst and self._cfg["main_provider"] == "ollama":
                 self._cfg.update({"model": inst[0]["name"]})
@@ -430,7 +429,8 @@ class Api(Preferences):
             self._ui("ready", ok, self._brain.model_name("smart"), True)
         if p == "ollama" and any(m["name"]==self._cfg["model"] for m in inst):
             threading.Thread(target=self._llm.warmup, daemon=True).start()
-        if self._cfg["stt_engine"]=="whisper" or self._cfg["wake_mode"]=="name" or self._cfg["private"]:
+        if (ram_info()["free_gb"] >= 1.5 and (self._cfg["stt_engine"] == "whisper" or
+                self._cfg["wake_mode"] == "name" or self._cfg["private"])):
             threading.Thread(target=self._listener.preload, daemon=True).start()      # модель речи — в память заранее
 
 
@@ -848,11 +848,8 @@ class Api(Preferences):
 
     # ---- модели ----
     def models_state(self):
-        gpu = self._gpu or gpu_info()
-        self._gpu = gpu
-        if self._hw is None:
-            self._hw = hardware(gpu)
-        hw = self._hw
+        gpu = self._gpu
+        hw = dict(self._hw) if self._hw is not None else hardware(gpu)
         hw["ram"] = ram_info() or hw.get("ram")
         c = self._cfg
         detected = gpu[0]["total_gb"] if gpu else 0
@@ -864,7 +861,7 @@ class Api(Preferences):
             mode = "ram"                                           # видеопамяти нет: считаем на процессоре
         budget = {"gpu": vram, "gpu_ram": vram + ram_use, "ram": ram_use}[mode]
         cpu_mode = mode == "ram"
-        inst = self._llm.installed()
+        inst = self._llm.installed(wait=False)
         have = {(m["name"] if ":" in m["name"] else m["name"] + ":latest") for m in inst}
         cat = []
         for m in CATALOG:
@@ -886,7 +883,7 @@ class Api(Preferences):
             rec["recommended"] = True
         known = {m["id"] if ":" in m["id"] else m["id"] + ":latest" for m in CATALOG}
         extra = [m for m in inst if m["name"] not in known]
-        return {"alive": self._llm.alive(), "gpu": gpu, "vram": vram, "detected_vram": detected, "hw": hw,
+        return {"alive": self._llm.alive(), "profile_store": self._llm.using_profile_store, "gpu": gpu, "vram": vram, "detected_vram": detected, "hw": hw,
                 "mode": mode, "cpu_mode": cpu_mode, "budget_gb": round(budget, 1), "ram_max": max(2, int(ram_total - 2)) if ram_total else 16,
                 "recommended": rec["id"] if rec else "",
                 "installed": inst, "extra": extra, "catalog": cat, "selected": c["model"]}
@@ -1017,6 +1014,8 @@ class Api(Preferences):
             self._listener.stop()
             self._speaker.stop()
             self._speaker.close()
-            self._llm.unload()      # освободить видеопамять
+            self._llm.unload()
         except Exception:
-            pass
+            log.warning("SHUTDOWN_FAILED")
+        finally:
+            self._llm.close()

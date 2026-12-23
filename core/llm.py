@@ -3,6 +3,9 @@ import json
 import os
 import re
 import subprocess
+import socket
+import threading
+from pathlib import Path
 import sys
 import time
 
@@ -72,12 +75,79 @@ def fit_label(size_gb, vram_gb, num_ctx):
 class Ollama:
     def __init__(self, cfg):
         self.cfg = cfg
+        self._server = None
+        self._endpoint = None
+        self._server_lock = threading.Lock()
+        self._checked = None
+        self._tags_lock = threading.Lock()
+        self._tags = (None, 0, [])
         self._no_think_param = set()      # модели, которым Ollama не принимает параметр think
         self._ver = None                  # версия Ollama (кортеж), определяется один раз
 
     @property
     def url(self):
+        if self._server and self._server.poll() is None:
+            return self._endpoint
         return self.cfg["ollama_url"].rstrip("/")
+
+    @property
+    def using_profile_store(self):
+        return self._endpoint is not None and self.url == self._endpoint
+
+    def _local_store(self):
+        """Use a separate loopback server only for a missing, locally installed model."""
+        model = self.cfg.get("model", "")
+        if (self.url != "http://127.0.0.1:11434" or not model or "cloud" in model.lower()
+                or not re.fullmatch(r"[\w.-]+(?::[\w.-]+)?", model)):
+            return
+        name, _, tag = model.partition(":")
+        root = Path.home() / ".ollama" / "models"
+        manifest = root / "manifests/registry.ollama.ai/library" / name / (tag or "latest")
+        with self._server_lock:
+            if self._checked == model or self.url != "http://127.0.0.1:11434":
+                return
+            if not manifest.is_file():
+                return
+            try:
+                check = requests.post(self.url + "/api/show", json={"model": model}, timeout=2)
+                if check.ok:
+                    self._checked = model
+                if check.status_code != 404:
+                    return
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+                for item in [data["config"], *data["layers"]]:
+                    if not re.fullmatch(r"sha256:[a-f0-9]{64}", item["digest"]):
+                        return
+                    if (root / "blobs" / item["digest"].replace(":", "-")).stat().st_size != item["size"]:
+                        return
+                with socket.socket() as sock:
+                    sock.bind(("127.0.0.1", 0))
+                    host = "127.0.0.1:%d" % sock.getsockname()[1]
+                proc = subprocess.Popen(["ollama", "serve"], env=dict(os.environ,
+                    OLLAMA_HOST=host, OLLAMA_MODELS=str(root), OLLAMA_NOPRUNE="1"),
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                for _ in range(100):
+                    if proc.poll() is not None:
+                        return
+                    try:
+                        if requests.get("http://" + host + "/api/version", timeout=.3).ok:
+                            self._endpoint = "http://" + host
+                            self._server = proc
+                            log.info("OLLAMA_LOCAL_STORE")
+                            return
+                    except requests.RequestException:
+                        pass
+                    time.sleep(.1)
+                proc.terminate()
+            except (OSError, ValueError, KeyError, TypeError, requests.RequestException):
+                log.warning("OLLAMA_STORE_UNAVAILABLE")
+
+    def close(self):
+        with self._server_lock:
+            if self._server and self._server.poll() is None:
+                self._server.terminate()
+                self._server.wait(timeout=5)
 
     def alive(self):
         try:
@@ -87,6 +157,7 @@ class Ollama:
 
     def ensure_running(self):
         if self.alive():
+            self._local_store()
             return True
         try:
             flags = 0x08000000 if sys.platform == "win32" else 0
@@ -100,16 +171,34 @@ class Ollama:
         for _ in range(20):
             time.sleep(0.5)
             if self.alive():
+                self._local_store()
                 return True
         return False
 
-    def installed(self):
+    def installed(self, wait=True):
+        url = self.url
+        source, expiry, items = self._tags
+        if source == url and time.monotonic() < expiry:
+            return list(items)
+        if not self._tags_lock.acquire(blocking=wait):
+            return list(items) if source == url else []
         try:
-            r = requests.get(self.url + "/api/tags", timeout=5).json()
-            return [{"name": m["name"], "size_gb": round(m.get("size", 0) / 1024 ** 3, 1)}
-                    for m in r.get("models", [])]
-        except Exception:
-            return []
+            source, expiry, items = self._tags
+            if source == url and time.monotonic() < expiry:
+                return list(items)
+            r = requests.get(url + "/api/tags", timeout=5 if wait else .65)
+            r.raise_for_status()
+            result = [{"name": m["name"], "size_gb": round(m.get("size", 0) / 1024 ** 3, 1)}
+                      for m in r.json()["models"]]
+            self._tags = (url, time.monotonic()+30, result)
+            return list(result)
+        except (OSError, requests.RequestException, KeyError, TypeError, ValueError):
+            log.warning("OLLAMA_TAGS_UNAVAILABLE")
+            stale = items if source == url else []
+            self._tags = (url, time.monotonic()+10, stale)
+            return list(stale)
+        finally:
+            self._tags_lock.release()
 
     def pull(self, name, on_progress, cancel):
         try:
@@ -129,6 +218,8 @@ class Ollama:
             j = json.loads(line)
             if "error" in j:
                 raise LLMError(j["error"])
+            if j.get("status") == "success":
+                self._tags = (None, 0, [])
             now = time.time()
             if now - last > 0.25 or j.get("status") == "success":
                 last = now
@@ -138,6 +229,8 @@ class Ollama:
         r = requests.delete(self.url + "/api/delete", json={"model": name}, timeout=20)
         if not r.ok:
             raise LLMError(r.text[:200])
+
+        self._tags = (None, 0, [])
 
     def options(self):
         o = {"num_ctx": int(self.cfg["num_ctx"]), "temperature": float(self.cfg["temperature"]),
@@ -188,7 +281,7 @@ class Ollama:
         """Приписка /no_think в сообщении нужна только тогда, когда параметром think отключить рассуждения нельзя."""
         return bool(re.match(r"qwen3", model, re.I)) and not self.think_param_ok(model)
 
-    def chat_stream(self, model, messages, tools=None, cancel=None, max_tokens=None):
+    def chat_stream(self, model, messages, tools=None, cancel=None, max_tokens=None, response_format=None):
         opts = self.options()
         if max_tokens:
             opts["num_predict"] = int(max_tokens)      # агентные задачи (запись файлов) требуют длиннее обычного ответа
@@ -196,6 +289,8 @@ class Ollama:
             opts["num_predict"] += 1200       # рассуждения съедают лимит; без запаса ответ обрывается на полуслове
         payload = {"model": model, "messages": messages, "stream": True,
                    "options": opts, "keep_alive": self.cfg["keep_alive"]}
+        if response_format:
+            payload["format"] = response_format
         if THINK_CAPABLE.search(model) and self.think_param_ok(model):
             want = bool(self.cfg.get("show_thinking"))
             # gpt-oss нельзя выключить совсем — просим минимум; остальным просто think=false

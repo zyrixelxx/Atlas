@@ -125,6 +125,8 @@ Google · аудио в облаке|Google · cloud audio
 Опасные команды (удаление, форматирование, выключение) спрашиваются всегда|Deletion, formatting and shutdown always require confirmation.
 Файл apps.json: название → путь к программе. Тогда «открой название» запустит её.|Map names to application paths in apps.json.
 Копировать|Copy
+Вы|You
+Ассистент|Assistant
 бред|Nonsense
 врёт|Inaccurate
 не так|Incorrect
@@ -293,6 +295,12 @@ function setLocale(lang){
   document.querySelector('#uiLanguage').value=document.documentElement.lang;
   document.querySelectorAll('[data-menu-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.menuLang===document.documentElement.lang)));
   translatePanel(document.body);
+  document.querySelectorAll('.archive-msg [data-role]').forEach(el=>{
+    el.textContent=tr(el.dataset.role==='user'?'Вы':'Ассистент');
+  });
+  document.querySelectorAll('#log .cp').forEach(el=>{
+    if(['Copy','Копировать'].includes(el.textContent))el.textContent=tr('Копировать');
+  });
 }
 const topics={
   setup:'tray hotkey shortcut startup трей клавиши запуск',

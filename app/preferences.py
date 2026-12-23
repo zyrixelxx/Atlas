@@ -43,7 +43,7 @@ class Preferences:
         l = self._listener
         model = self._cfg["stt_model"]
         size = {"tiny":75,"base":145,"small":485,"medium":1530,"large-v3-turbo":1620}
-        return {"path":str(BASE),"ollama":self._llm.alive(),"models":[m["name"] for m in self._llm.installed()],
+        return {"path":str(BASE),"ollama":self._llm.alive(),"models":[m["name"] for m in self._llm.installed(wait=False)],
                 "piper":tts.engine_ready(),"microphone":l.running,"engine":getattr(l,"_engine",self._cfg["stt_engine"]),
                 "noise":round(float(l.noise),4),"level":round(float(l.last_rms),4),"threshold":round(float(l.thr),4),"latency":l.latency,
                 "whisper":model,"size":size.get(model,"?"),"cached":l.model_cached(),

@@ -274,12 +274,14 @@ class Agent(Prompt, Generation):
     def _compose(self, text, files, ep):
         """-> (текст сообщения пользователя, картинки base64). Мелкие текстовые файлы вставляем сразу, остальные читаются функциями."""
         if not files:
-            return text, []
+            return text, [], False
         parts, images, budget = [], [], 12000
+        inline = True
         for f in files:
             path, name = f["path"], f.get("name") or os.path.basename(f["path"])
             self.tools.files.grants.add(path)
             if f.get("kind") == "image":
+                inline = False
                 if ep.vision and f.get("size", 0) < 8_000_000:
                     import base64
                     try:
@@ -294,14 +296,16 @@ class Agent(Prompt, Generation):
                 continue
             body, note = extract_text(path)
             if body is None:
+                inline = False
                 parts.append(f"[Прикреплён файл {name} ({path}): {note}]")
             elif len(body) <= min(6000, budget):
                 budget -= len(body)
                 parts.append(f"[Прикреплён файл {name} ({path})]\n```\n{body}\n```")
             else:
+                inline = False
                 parts.append(f"[Прикреплён большой файл {name} ({path}), {len(body)} символов — читайте его кусками через read_file "
                              f"или ищите через search_in_files]")
-        return (text + "\n\n" if text else "") + "\n\n".join(parts), images
+        return (text + "\n\n" if text else "") + "\n\n".join(parts), images, inline
 
     # ---- основной цикл ----
     def respond(self, text, cancel, files=None):

@@ -2,7 +2,7 @@
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const S = { cfg: {}, models: null, voices: null, mics: [], pull: {}, vprog: {}, tab: 'model', profiles: {}, mic: false, micPending: false, busy: false, memory: [], files: [], prov: null, cloudModels: {}, open: {}, srcs: null };
+const S = { cfg: {}, models: null, voices: null, mics: [], pull: {}, vprog: {}, tab: 'me', profiles: {}, mic: false, micPending: false, busy: false, memory: [], files: [], prov: null, cloudModels: {}, open: {}, srcs: null };
 const THEMES = {
   arc: ['Реактор', '#4de1ff', '#1b8bff'], mk3: ['Mark III', '#ffb347', '#ff6a1a'], ultron: ['Альтрон', '#ff3b52', '#a80f26'],
   friday: ['Пятница', '#c58bff', '#ff6fb5'], jade: ['Нефрит', '#4dffb0', '#17b87a']
@@ -191,7 +191,8 @@ const ui = window.ui = {
     setTimeout(() => d.remove(), kind === 'error' ? 10000 : 5200);
   },
   ready(hasModels, model, alive) {
-    if (S.cfg.setup_done && (!alive || !hasModels || !model)) { openSettings('model'); }
+    if (S.tab==='model' && !$('#overlay').hidden) loadModels();
+    else if (S.cfg.setup_done && (!alive || !hasModels || !model) && $('#overlay').hidden) openSettings('model');
     refreshChips();
   },
   modelsChanged() { loadModels(); },
@@ -347,7 +348,13 @@ async function loadTab() {
     if(S.tab===tab)render();
     return;
   }
-  if (S.tab === 'model') { S.prov = await api.provider_state(); return loadModels(); }
+  if (S.tab === 'model') {
+    if(S.models && S.prov)render();
+    const [prov,models]=await Promise.all([api.provider_state(),api.models_state()]);
+    S.prov=prov; S.models=models;
+    if(S.tab===requested)render();
+    return;
+  }
   if (S.tab === 'voice') return loadVoices();
   if (S.tab === 'listen') { S.mics = await api.mics(); }
   if (S.tab === 'persona') { S.pers = await api.personas_state(); S.pedit = null; }
@@ -414,6 +421,7 @@ function hwBlock(M) {
 function localBlock(c) {
   const M = S.models; if (!M) return '<p class="hint">Загрузка…</p>';
   let h = '';
+  if (M.profile_store) h += '<p class="hint">'+(english()?'Using the model library in your Windows profile. Downloads and deletions apply to this library.':'Используется библиотека моделей профиля Windows. Загрузка и удаление действуют в этой библиотеке.')+'</p>';
   if (!M.alive) h += `<div class="banner"><b>Ollama не запущена.</b> Установите её (ollama.com/download) или нажмите «Запустить».<br><br><button class="btn sm" data-act="startollama">Запустить</button></div>`;
   h += hwBlock(M);
   const gpuOn = c.vram_only || c.mem_mode !== 'ram';

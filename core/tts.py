@@ -111,16 +111,29 @@ def install_custom_voice(url, progress=None):
     return name
 
 
+def _voice_config(vid, directory):
+    """Legacy Piper aborts on multi-codepoint keys. Keep downloaded files intact."""
+    source = VOICES_DIR / f"{vid}.onnx.json"
+    cfg = json.loads(source.read_text(encoding="utf-8"))
+    mapping = cfg.get("phoneme_id_map", {})
+    if any(len(key) != 1 for key in mapping):
+        cfg["phoneme_id_map"] = {k: v for k, v in mapping.items() if len(k) == 1}
+        source = Path(directory) / "voice.json"
+        source.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
+    return cfg["audio"]["sample_rate"], ["--config", str(source)]
+
+
 class _PiperProc:
     """Постоянный процесс Piper: модель грузится один раз при создании, а не на каждую фразу.
     Протокол: в stdin строка JSON {"text": ...}, Piper пишет WAV в папку и печатает путь к файлу."""
 
     def __init__(self, vid, length_scale):
         self.vid, self.ls = vid, round(length_scale, 3)
-        self.sr = json.loads((VOICES_DIR / f"{vid}.onnx.json").read_text(encoding="utf-8"))["audio"]["sample_rate"]
         self.out = Path(tempfile.mkdtemp(prefix="piper_"))
         cmd = [str(PIPER_EXE), "--model", str(VOICES_DIR / f"{vid}.onnx"), "--json-input",
                "--output_dir", str(self.out), "--length_scale", f"{self.ls:.3f}", "--sentence_silence", "0.12"]
+        self.sr, config = _voice_config(vid, self.out)
+        cmd.extend(config)
         self._err_path = self.out / "stderr.txt"
         self._err = open(self._err_path, "wb")
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._err,
@@ -401,11 +414,11 @@ class Speaker:
         return self._piper_once(vid, text, length_scale)
 
     def _piper_once(self, vid, text, length_scale):
-        cfg_path = VOICES_DIR / f"{vid}.onnx.json"
-        sr = json.loads(cfg_path.read_text(encoding="utf-8"))["audio"]["sample_rate"]
         cmd = [str(PIPER_EXE), "--model", str(VOICES_DIR / f"{vid}.onnx"), "--output_raw",
                "--length_scale", f"{length_scale:.3f}", "--sentence_silence", "0.12"]
-        p = subprocess.run(cmd, input=(text.replace("\n", " ") + "\n").encode("utf-8"),
+        with tempfile.TemporaryDirectory(prefix="piper_") as tmp:
+            sr, config = _voice_config(vid, tmp)
+            p = subprocess.run(cmd + config, input=(text.replace("\n", " ") + "\n").encode("utf-8"),
                            capture_output=True, cwd=str(PIPER_DIR), creationflags=NO_WINDOW, timeout=90)
         if not p.stdout:
             raise RuntimeError("Piper ничего не вернул: " + p.stderr.decode("utf-8", "ignore")[-160:])

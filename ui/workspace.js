@@ -12,10 +12,9 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
   const pick = (key,opts) => sel(key,S.cfg[key],opts);
   async function load() {
     if (S.tab==='archive') S.archive=await api.archive(S.query||'');
-    if (S.tab==='health'||S.tab==='setup') S.health=await api.diagnostics();
+    if (S.tab==='health') S.health=await api.diagnostics();
     if (S.tab==='setup') {
-      S.mics=await api.mics();
-      S.pers=await api.personas_state();
+      [S.health,S.mics,S.pers]=await Promise.all([api.diagnostics(),api.mics(),api.personas_state()]);
     }
   }
   function setup(c) {
@@ -51,7 +50,7 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
       '<div class="data-row"><input id="newFact" class="in" placeholder="Новый факт">'+btn('save','Сохранить')+'</div>')+
       section('История','<div class="data-row"><input id="query" type="search" class="in" placeholder="Поиск по словам" value="'+esc(S.query||'')+'">'+btn('search','Найти')+'</div>'+
       '<div class="data-actions">'+btn('history','Удалить историю')+btn('memory','Очистить память')+btn('logs','Очистить журналы')+'</div><p class="hint">Очистка относится к активному профилю. Исходные файлы до переноса и резервные копии остаются на диске.</p>'+
-      '<div id="archiveList">'+(!a.history.length?'<p class="hint">'+(S.query?'Совпадений нет':'Здесь появятся сохранённые сообщения')+'</p>':'')+a.history.slice().reverse().map(m=>'<div class="archive-msg"><small>'+(m.role==='user'?'Вы':'Ассистент')+'</small><div class="md">'+(m.role==='user'?esc(m.content).replaceAll('\\n','<br>'):md(m.content))+'</div></div>').join('')+'</div>')+
+      '<div id="archiveList">'+(!a.history.length?'<p class="hint">'+(S.query?'Совпадений нет':'Здесь появятся сохранённые сообщения')+'</p>':'')+a.history.slice().reverse().map(m=>'<div class="archive-msg"><small data-role="'+(m.role==='user'?'user':'assistant')+'">'+tr(m.role==='user'?'Вы':'Ассистент')+'</small><div class="md">'+(m.role==='user'?esc(m.content).replaceAll('\\n','<br>'):md(m.content))+'</div></div>').join('')+'</div>')+
       section('Последние задачи',a.tasks.map(([date,state,time,msg])=>'<div class="data-row"><small>'+esc(localTime(date))+' · '+esc(tr(status[state]||state))+' · '+time.toFixed(2)+' '+tr('с')+'</small><span>'+esc(msg)+'</span></div>').join(''));
   }
   $('#tabContent').addEventListener('click',async e=>{
