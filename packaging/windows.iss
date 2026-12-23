@@ -33,9 +33,9 @@ Source: "{#Py}\pythonw.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#Py}\python.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#Py}\*.dll"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{#Py}\LICENSE.txt"; DestDir: "{app}\runtime"; Flags: ignoreversion
-Source: "{#Py}\DLLs\*"; DestDir: "{app}\runtime\DLLs"; Flags: ignoreversion recursesubdirs
-Source: "{#Py}\Lib\*"; DestDir: "{app}\runtime\Lib"; Excludes: "site-packages,__pycache__,test,tests,ensurepip,idlelib,*.pyc"; Flags: ignoreversion recursesubdirs
-Source: "..\.venv\Lib\site-packages\*"; DestDir: "{app}\runtime\Lib\site-packages"; Excludes: "__pycache__,*.pyc,*.whl,pip,pip-*.dist-info,direct_url.json"; Flags: ignoreversion recursesubdirs
+Source: "{#Py}\DLLs\*"; DestDir: "{app}\runtime\DLLs"; Excludes: "_test*.pyd,_ctypes_test.pyd,_tkinter.pyd,tcl86t.dll,tk86t.dll,*.pdb"; Flags: ignoreversion recursesubdirs
+Source: "{#Py}\Lib\*"; DestDir: "{app}\runtime\Lib"; Excludes: "site-packages,__pycache__,test,tests,ensurepip,idlelib,turtledemo,tkinter,venv,*.pyc"; Flags: ignoreversion recursesubdirs
+Source: "..\.venv\Lib\site-packages\*"; DestDir: "{app}\runtime\Lib\site-packages"; Excludes: "__pycache__,*.pyc,*.whl,tests,*.pdb,*.pyi,pip,pip-*.dist-info,direct_url.json"; Flags: ignoreversion recursesubdirs
 [Icons]
 Name: "{group}\Assistant"; Filename: "{app}\runtime\pythonw.exe"; Parameters: "-E -s -B main.py"; WorkingDir: "{app}"
 Name: "{autodesktop}\Assistant"; Filename: "{app}\runtime\pythonw.exe"; Parameters: "-E -s -B main.py"; WorkingDir: "{app}"; Tasks: desktopicon

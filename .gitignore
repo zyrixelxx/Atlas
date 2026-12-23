@@ -4,6 +4,12 @@ __pycache__/
 *.pyc
 *.log*
 *.json
+*.jsonl
+*.p12
+*.p8
+*.token
+*.part
+*.local
 *.sqlite*
 *.db*
 *.bak*

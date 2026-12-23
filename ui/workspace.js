@@ -37,8 +37,8 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
     const rows=[['Ollama',d.ollama?'Доступна':'Нет подключения'],['Установленные модели',d.models.join(', ')||'Нет'],['Piper',yes(d.piper)],
       ['Whisper '+d.whisper+' · ≈ '+d.size+' МБ',d.loading?'Загружается':d.loaded?'В памяти':d.cached?'На диске':'Нужно скачать'],
       ['Микрофон',d.microphone?'Активен':'Выключен'],['Распознавание',d.engine],['Уровень / шум / порог речи',d.level+' / '+d.noise+' / '+d.threshold],['Последняя фраза',d.latency+' с'],
-      ['Свободно памяти',d.ram+' ГБ'],['Процесс',d.rss+' МБ'],['Данные',d.path],...Object.entries(d.timings).map(([k,v])=>[k,Math.round(v*1000)+' мс'])];
-    return section('Состояние системы','<div class="data-actions">'+btn('reload','Обновить')+btn('install','Загрузить Whisper')+btn('tune','Замерить отклик и настроить контекст')+'</div>'+
+      ['Свободно памяти',d.ram+' ГБ'],['Процессы ассистента',d.processes.assistant+' МБ'],['WebView2',d.processes.webview+' МБ'],['Ollama (вся система)',d.processes.ollama+' МБ'],['Данные',d.path],...Object.entries(d.timings).map(([k,v])=>[k,Math.round(v*1000)+' мс'])];
+    return section('Состояние системы','<div class="data-actions">'+btn('reload','Обновить')+'<button class="btn ghost sm" data-pref="free">Освободить память</button>'+btn('install','Загрузить Whisper')+btn('tune','Замерить отклик и настроить контекст')+'</div>'+
       rows.map(([k,v])=>'<div class="data-row"><span>'+esc(k)+'</span><small>'+esc(v)+'</small></div>').join('')+esc(d.issues.join('\n')))+
       section('Речь',field('Пауза между фразами, мс',rng('pause_ms',c.pause_ms,240,1800,30))+field('Краткая озвучка',sw('short_speech',c.short_speech))+
       '<label>Произношение · одно правило на строку</label><textarea class="in" id="lexicon" placeholder="VS Code = ви эс код">'+esc(Object.entries(c.pronunciation).map(p=>p.join(' = ')).join('\n'))+'</textarea>'+btn('lexicon','Сохранить словарь'));

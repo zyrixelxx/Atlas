@@ -24,7 +24,7 @@ const TOOL_LABEL = {
 const real = () => window.pywebview && window.pywebview.api && window.pywebview.api.init;
 const api = new Proxy({}, { get: (_, k) => (...a) => (real() ? window.pywebview.api[k](...a) : Promise.resolve(k === 'init' ? { config: {}, history: [], profiles: {} } : k === 'models_state' ? { alive: false, gpu: [], catalog: [], extra: [], installed: [] } : k === 'voices_state' ? { engine: false, windows: true, catalog: [], custom: [], profiles: {} } : k === 'set_config' || k === 'get_config' ? S.cfg : [])) });
 const avatar = new Avatar($('#avatar'));
-new MutationObserver(() => avatar.setPaused(!$('#overlay').hidden)).observe($('#overlay'), { attributes: true, attributeFilter: ['hidden'] });
+new MutationObserver(syncMotion).observe($('#overlay'), { attributes: true, attributeFilter: ['hidden'] });
 const log = $('#log');
 
 /* ---------- форматирование (Markdown) и копирование ---------- */
@@ -93,6 +93,7 @@ function mkAssistant(id, raw) {
   return d;
 }
 function finishAssistant(m) {
+  if(m._raw)addRetry(m);
   if (m._r) { cancelAnimationFrame(m._r); m._r = 0; m.querySelector('.txt').innerHTML = md(m._raw || ''); }
   if (m.dataset.model && m._raw && !m.querySelector('.mbadge')) { const b = document.createElement('div'); b.className = 'mbadge'; b.textContent = m.dataset.model; m.appendChild(b); }
   if (m._raw && !m.querySelector('.marks')) {
@@ -118,8 +119,9 @@ function feel(t) { const e = detectEmotion(t); S.emo = e; avatar.setEmotion(e); 
 function detectEmotion(t) { t = String(t || '').slice(-500); for (const [e, re] of EMO_RULES) if (re.test(t)) return e; return 'neutral'; }
 
 const ui = window.ui = {
+  windowHidden(value){S.hidden=value;syncMotion()},
   addMessage(role, text, source, files) {
-    if (role === 'user') { const g = $('.ghost', log); if (g) g.remove(); add('msg user' + (source === 'voice' ? ' voice' : ''), esc(text) + ((files && files.length) ? `<div class="atts">${files.map(f => `<span class="achip"><b>${esc(fext(f))}</b>${esc(f)}</span>`).join('')}</div>` : ''), true); setBusy(true); feel(text); }
+    if (role === 'user') { const g = $('.ghost', log); if (g) g.remove(); userMessage(add('msg user' + (source === 'voice' ? ' voice' : ''), esc(text) + ((files && files.length) ? `<div class="atts">${files.map(f => `<span class="achip"><b>${esc(fext(f))}</b>${esc(f)}</span>`).join('')}</div>` : ''), true),text,files); setBusy(true); feel(text); }
     else if (role === 'error') { add('msg error', esc(text)); setBusy(false); scroll(true); }
   },
   startAssistant(id) { mkAssistant(id).classList.add('live'); },
@@ -131,7 +133,7 @@ const ui = window.ui = {
     let d = m.querySelector('details.think');
     if (!d) {
       d = document.createElement('details'); d.className = 'think';
-      d.innerHTML = '<summary>Размышляю…</summary><div class="think-body"></div>'; m.insertBefore(d, m.firstChild);
+      d.innerHTML = '<summary>Размышляю…</summary><div class="think-body"></div>'; m.insertBefore(d, m.firstChild);translatePanel(d);
     }
     m._think += t; d.querySelector('.think-body').textContent = m._think; scroll();
   },
@@ -187,6 +189,12 @@ const ui = window.ui = {
     if(!ok)h.textContent=english()?'Say my name first':'Начните фразу с моего имени';
   },
   toast(msg, kind = 'info') {
+    if(kind==='error'){
+      const now=Date.now();
+      for(const [key,time] of recentErrors)if(now-time>30000)recentErrors.delete(key);
+      if(recentErrors.has(msg))return;
+      recentErrors.set(msg,now);
+    }
     const d = document.createElement('div'); d.className = 'toast ' + kind; d.textContent = tr(msg); $('#toasts').appendChild(d);
     setTimeout(() => d.remove(), kind === 'error' ? 10000 : 5200);
   },
@@ -298,6 +306,12 @@ function applyLook() {
   const A = hexToRgb(a), B = hexToRgb(b);
   if (c.accent) { root.setProperty('--accent', a); root.setProperty('--accent-rgb', A.join(',')); root.setProperty('--accent2', b); root.setProperty('--accent2-rgb', B.join(',')); }
   else ['--accent', '--accent-rgb', '--accent2', '--accent2-rgb'].forEach(k => root.removeProperty(k));
+  avatar.fps=c.eco?15:c.avatar_fps;
+  document.body.classList.toggle('wide',!!c.wide_chat);
+  document.body.classList.toggle('no-avatar',c.avatar_visible===false);
+  document.body.classList.toggle('eco',!!c.eco);
+  root.setProperty('--chat-size',(c.text_size||16)+'px');
+  quickCommands();syncMotion();
   avatar.setColors(A, B);
   avatar.setAnimated(c.avatar_animated!==false);
   const type = c.avatar_type || 'reactor';
@@ -334,6 +348,7 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('button')
 function renderTabs() { $('#pageTitle').textContent=document.querySelector('[data-tab="'+S.tab+'"]').textContent; document.querySelectorAll('#tabs button').forEach(b => {const on=b.dataset.tab===S.tab;b.classList.toggle('on',on);b.setAttribute('aria-current',on?'page':'false');if(on)b.scrollIntoView({block:'nearest',inline:'nearest'});}); }
 async function showPanel(){
   const key=S.tab, box=$('#tabContent');
+  pvAvatars.forEach(a=>a.destroy());pvAvatars=[];
   box.textContent=english()?'Loading…':'Загрузка…';
   try {await loadTab();}
   catch(error){
@@ -383,17 +398,19 @@ function mountPreviews() {
     else if (kind === 'shape') a.setStyle(val === 'auto' ? autoShape(c) : val);
     else if (kind === 'face') {
       a.setStyle(type === 'facesphere' ? 'facesphere' : 'face'); a.setFace(val);
-      if (val === 'auto') { const list = ['neutral', 'joy', 'surprise', 'joke', 'cute', 'sad', 'tech', 'cat']; let i = 0; const tm = setInterval(() => { if (a.dead) return clearInterval(tm); a.setEmotion(list[++i % list.length]); }, 1500); }
+      if (val === 'auto') { const list = ['neutral', 'joy', 'surprise', 'joke', 'cute', 'sad', 'tech', 'cat']; let i = 0; a.emotionTimer = setInterval(() => { if(a.paused||!a.inView||document.hidden)return; a.setEmotion(list[++i % list.length]); }, 1500); }
     }
   });
 }
 
 function render() {
   const box = $('#tabContent'), c = S.cfg;
-  const y = { ...workspace, model: tabModel, persona: tabPersona, cmd: tabCmd, sched: tabSched, src: tabSrc, voice: tabVoice, listen: tabListen, look: tabLook, me: tabMe }[S.tab];
-  const top = $('.tab-body').scrollTop; box.innerHTML = y(c); workspace.markLanguages(); translatePanel(box); $('.tab-body').scrollTop = top; filterSettings();
+  const y = { ...workspace, about:()=>"", performance:()=>"", model: tabModel, persona: tabPersona, cmd: tabCmd, sched: tabSched, src: tabSrc, voice: tabVoice, listen: tabListen, look: tabLook, me: tabMe }[S.tab];
+  const top = $('.tab-body').scrollTop; box.innerHTML = moreSettings(c)+y(c);
+  if(['me','look','performance','model','voice','listen'].includes(S.tab))
+    box.insertAdjacentHTML('beforeend',prefButton('reset',sayUI('Сбросить параметры раздела','Reset section preferences'))); workspace.markLanguages(); translatePanel(box); $('.tab-body').scrollTop = top; filterSettings();
   if (S.tab==='sched') schedule.update();
-  if (S.tab === 'look') mountPreviews(); else if (pvAvatars.length) { pvAvatars.forEach(a => a.destroy()); pvAvatars = []; }
+  if (S.tab === 'look' && !$('#overlay').hidden) {mountPreviews();syncMotion();} else if (pvAvatars.length) { pvAvatars.forEach(a => a.destroy()); pvAvatars = []; }
 }
 function fitBadge(f) { return { ok: '<span class="badge ok">влезет</span>', tight: '<span class="badge tight">впритык</span>', no: '<span class="badge no">не влезет</span>' }[f] || ''; }
 function modelRow(m, extra) {
@@ -899,10 +916,12 @@ $('#tabContent').addEventListener('click', async e => {
 const workspace=window.workspace({S,api,ui,$,esc,md,sel,sw,rng,render,loadTab,patch,clearView:()=>{log.innerHTML='';showEmpty();}});
 async function boot() {
   const d = await api.init();
+  S.version=d.version;
+  if(real())api.models_state().then(models=>{if(!S.models)S.models=models}).catch(()=>{});
   S.cfg = d.config || {}; setLocale(S.cfg.ui_language); renderTabs(); S.profiles = d.profiles || {};
   try { S.prov = await api.provider_state(); } catch (e) {}
   applyLook(); refreshChips(); micTitle();
-  for (const m of (d.history || [])) { if (m.role === 'user') add('msg user', esc(m.content), true); else { const el = mkAssistant(-1, m.content); finishAssistant(el); } }
+  for (const m of (d.history || [])) { if (m.role === 'user') userMessage(add('msg user', esc(m.content), true),m.content); else { const el = mkAssistant(-1, m.content); finishAssistant(el); } }
   showEmpty(); scroll(true); if(!S.cfg.private)loadWeather();
   if(real() && !S.cfg.setup_done) openSettings("setup");
 }
@@ -928,7 +947,117 @@ async function changeMenuLanguage(lang){
   clearEmpty();showEmpty();renderTabs();filterSettings();
   if(S.tab==='sched'){schedule.update();schedule.refresh(await api.sched_state());}
   if(S.tab==='cmd'&&!S.cmdEdit)await loadTab();
+  if(['about','performance','look','me','model','voice','listen'].includes(S.tab))await loadTab();
 };
+
+const sayUI = (ru,en)=>english()?en:ru;
+const recentErrors = new Map();
+function syncMotion(){
+  const hidden=S.hidden || document.hidden;
+  const settings=!$('#overlay').hidden;
+  if(document.body.classList.contains('inactive')!==!!hidden)document.body.classList.toggle('inactive',!!hidden);
+  avatar.setPaused(hidden || settings || S.cfg.avatar_visible===false || (S.cfg.wide_chat && !document.body.classList.contains('mini')));
+  for(const a of pvAvatars) a.setPaused(hidden || !settings || $('#tabContent').hidden);
+}
+document.addEventListener('visibilitychange',syncMotion);
+new MutationObserver(syncMotion).observe(document.body,{attributes:true,attributeFilter:['class']});
+new MutationObserver(syncMotion).observe($('#tabContent'),{attributes:true,attributeFilter:['hidden']});
+function quickCommands(){
+  const quick=$('#quick');
+  quick.replaceChildren();
+  for(const [label,request] of [
+    [sayUI('Что ты умеешь?','What can you do?')],
+    [sayUI('Дата','Date'),sayUI('Какое сегодня число?','What is the date today?')],
+    [sayUI('Память','Memory'),sayUI('Сколько свободно памяти','System information')],
+    [sayUI('Таймер','Timer'),sayUI('Поставь таймер на 10 минут','Set a timer for 10 minutes')]
+  ]){
+    const b=document.createElement('button');
+    b.textContent=label;b.title=request||label;
+    b.onclick=()=>{const i=$('#input');i.setRangeText(b.title,i.selectionStart,i.selectionEnd,'end');autosize();i.focus()};
+    quick.append(b);
+  }
+}
+function userMessage(el,text,files){
+  el._raw=text;el._attachments=!!files?.length;
+  const b=document.createElement('button');
+  b.className='edit';b.textContent='Редактировать';el.append(b);translatePanel(el);
+  b.onclick=()=>{
+    const input=$('#input');
+    if(input.value && !confirm(sayUI('Заменить черновик?','Replace your draft?')))return;
+    input.value=text;autosize();input.focus();
+    if(el._attachments)ui.toast(sayUI('Прикрепите файлы заново.','Attach the files again.'));
+  };
+}
+function addRetry(m){
+  let u=m.previousElementSibling;
+  while(u && !u.matches('.msg.user'))u=u.previousElementSibling;
+  if(!u?._raw || u._attachments || m.querySelector('.again'))return;
+  const b=document.createElement('button');
+  b.className='again';b.textContent='Повторить ответ';m.append(b);translatePanel(m);
+  b.onclick=()=>{if(!S.busy)api.regenerate(u._raw)};
+}
+function prefButton(id,label){
+  return '<button class="btn ghost sm" data-pref="'+id+'">'+label+'</button>';
+}
+function prefField(label,input,hint=''){
+  return '<div class="field"><label>'+label+'<small>'+hint+'</small></label>'+input+'</div>';
+}
+function moreSettings(c){
+  const t=sayUI;
+  if(S.tab==='look')return '<div class="sec"><h4>'+t('Чат','Chat')+'</h4>'+
+    prefField(t('Размер текста чата','Chat text size'),sel('text_size',c.text_size,[14,16,18,20,22].map(n=>[n,n+' px']),'num'))+
+    prefField(t('Показывать аватар','Show avatar'),sw('avatar_visible',c.avatar_visible))+
+    prefField(t('Чат на всю ширину','Full-width chat'),sw('wide_chat',c.wide_chat),t('Скрывает правую панель.','Hides the right panel.'))+'</div>';
+  if(S.tab==='performance')return '<div class="sec"><h4>'+t('Нагрузка','Resource usage')+'</h4>'+
+    prefField(t('Экономичный режим','Power saver'),sw('eco',c.eco),t('До 15 FPS, без фонового прогрева при запуске.','Caps rendering at 15 FPS and skips startup warm-up.'))+
+    prefField(t('Частота кадров','Frame rate'),sel('avatar_fps',c.avatar_fps,[[0,t('Автоматически','Automatic')],[15,'15 FPS'],[30,'30 FPS'],[60,'60 FPS']],'num'),t('Авто — 30 в покое, до 60 при активности.','Auto uses 30 FPS at rest and up to 60 when active.'))+
+    prefField(t('Выгружать Ollama через','Unload Ollama after'),sel('keep_alive',c.keep_alive,[1,5,15,30].map(n=>[n+'m',n+t(' мин',' min')])),t('После следующего запроса. Повторная загрузка займёт время.','Applies after the next request. Reloading takes time.'))+
+    '</div><div class="sec"><h4>'+t('Предзагрузка при запуске','Preload at startup')+'</h4>'+
+    prefField('Whisper',sw('preload_whisper',c.preload_whisper),t('Для скачанной модели на CPU при наличии свободной памяти.','For cached CPU models when memory is available.'))+
+    prefField('Piper',sw('preload_piper',c.preload_piper),t('Ускоряет первую фразу при включённой озвучке.','Speeds up the first spoken reply when voice is enabled.'))+
+    prefButton('free',t('Освободить память','Free memory'))+'</div>';
+  if(S.tab==='about')return '<div class="sec"><h4>Assistant · '+esc(S.version)+'</h4><ul>'+
+    [t('Управление FPS, предзагрузкой и памятью.','Frame rate, preloading and memory controls.'),
+     t('Настраиваемый чат, быстрые команды и повтор ответа.','Adjustable chat, shortcuts and regeneration.'),
+     t('Экспорт диалога и перенос настроек.','Chat export and portable preferences.')].map(v=>'<li>'+v+'</li>').join('')+
+    '</ul>'+prefButton('folder',t('Открыть папку данных','Open data folder'))+'</div><div class="sec"><h4>'+t('Перенос настроек','Portable preferences')+'</h4><p class="hint">'+
+    t('Оформление, язык, производительность и параметры моделей и речи. Без ключей, адресов, истории и команд.','Appearance, language, performance, model and speech preferences. Excludes keys, URLs, history and commands.')+'</p><div class="data-actions">'+
+    prefButton('save',t('Экспорт JSON','Export JSON'))+prefButton('load',t('Импорт JSON','Import JSON'))+'</div></div>';
+  return '';
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-pref],[data-export]');
+  if(!b)return;
+  const t=sayUI, action=b.dataset.pref, fmt=b.dataset.export;
+  b.disabled=true;
+  try{
+    if(fmt){
+      const content=Array.from(log.querySelectorAll('.msg.user,.msg.assistant')).filter(m=>m._raw).map(m=>{
+        const role=m.matches('.user')?t('Вы','You'):t('Ассистент','Assistant');
+        const files=Array.from(m.querySelectorAll('.achip'),a=>a.textContent).join(', ');
+        return (fmt==='md'?'## ':'')+role+'\n\n'+m._raw+(files?'\n'+files:'');
+      }).join('\n\n');
+      if(!content)return ui.toast(t('В чате нет сообщений.','No messages to export.'));
+      if(!await api.export_data(fmt,content))return;
+    }else if(action==='folder')return await api.open_data();
+    else if(action==='free'){
+      const status=await api.release_memory();
+      if(S.tab==='health')await loadTab();
+      if(status==='busy')return ui.toast(t('Выключите микрофон и дождитесь окончания работы.','Turn off the microphone and wait for active work to finish.'));
+      if(status==='partial')return ui.toast(t('Речевые модели выгружены. Проверьте соединение с Ollama.','Speech models released. Check the Ollama connection.'),'error');
+    }else if(action==='save'){
+      if(!await api.export_data('json'))return;
+    }else{
+      if(!confirm(action==='load'?t('Применить настройки из файла?','Apply preferences from a file?'):t('Сбросить параметры этого раздела?','Reset preferences in this section?')))return;
+      const cfg=action==='load'?await api.import_settings():await api.reset_section(S.tab);
+      if(!cfg)return;
+      S.cfg=cfg;setLocale(cfg.ui_language);applyLook();refreshChips();micTitle();renderTabs();await loadTab();
+    }
+    ui.toast(t('Готово','Done'),'ok');
+  }catch(err){
+    ui.toast(action==='load'?t('Проверьте формат и значения в файле настроек.','Check the settings file format and values.'):t('Не удалось выполнить действие. ','Action failed. ')+err.message,'error');
+  }finally{b.disabled=false}
+});
 
 const home=initHome({$,S,patch,openSettings,pttDown,pttUp,autosize});
 let booted = false;

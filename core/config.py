@@ -83,6 +83,8 @@ DEFAULTS = {
     # внешний вид
     "theme": "arc",
     "accent": "",
+    "avatar_visible": True, "wide_chat": False, "text_size": 16,
+    "avatar_fps": 0, "eco": False, "preload_whisper": True, "preload_piper": True,
     "avatar_animated": True,
     "avatar_type": "reactor",     # reactor | sphere | face | facesphere
     "reactor_shape": "auto",      # для реактора: auto (по голосу) | jarvis | friday | ultron

@@ -42,6 +42,8 @@
     <section class="chat chamfer"><div class="chamfer-in">
       <div class="chat-head">
         <span>Диалог</span><div class="grow"></div>
+        <button class="btn ghost sm" data-export="txt">TXT</button>
+        <button class="btn ghost sm" data-export="md" title="Markdown">MD</button>
         <button id="history" class="icon-btn small"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v6l4 2"/></svg></button>
         <button class="icon-btn small" id="btnClear" title="Очистить диалог" aria-label="Очистить диалог">
           <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
@@ -66,6 +68,7 @@
           <svg viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3-7-8-1Z"/></svg>
         </button>
       </form>
+      <div id="quick"></div>
     </div></section>
 
     <section class="stage">
@@ -91,6 +94,7 @@
         <span class="group">Основные</span>
         <button data-tab="setup">Быстрый старт</button>
         <button data-tab="me">Общие</button>
+        <button data-tab="performance">Производительность</button>
         <button data-tab="look">Оформление</button>
         <button data-tab="persona">Персонаж</button>
         <span class="group">Возможности</span>
@@ -104,6 +108,7 @@
         <span class="group">Данные</span>
         <button data-tab="archive">Память</button>
         <button data-tab="health">Диагностика</button>
+        <button data-tab="about">О программе</button>
       </nav>
       <div class="tab-body"><div class="settings-head"><strong id="pageTitle"></strong><input type="search" id="setSearch" class="set-search" placeholder="Поиск по настройкам…" autocomplete="off"></div><div id="searchResults" hidden></div><div id="tabContent"></div></div>
       <button class="icon-btn close" id="btnCloseSettings" aria-label="Закрыть">

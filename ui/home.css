@@ -69,3 +69,19 @@ body:not(.mini) .caption-wrap{bottom:115px}
 }
 @media(max-width:540px){#voiceMain span,.brand-mark{display:none}#voiceMain{padding:12px}#voiceHint{font-size:11px}.pill{padding:7px}.chat-head{font-size:14px}#brandName{font-size:17px}}
 @media(max-height:550px){body:not(.mini) .caption-wrap,#voiceHint{display:none}.voice-bar{bottom:18px}.welcome{padding:0}.welcome button{padding:8px}}
+
+body.wide:not(.mini) .stage,body.no-avatar #avatar{display:none}
+body.wide:not(.mini) .chat{flex:1;width:100%;height:100%;min-height:0}
+body.no-avatar:not(.wide):not(.mini) .split{flex-direction:column}
+body.no-avatar:not(.wide):not(.mini) .chat{width:100%;height:auto;flex:1;min-height:0}
+body.no-avatar:not(.wide):not(.mini) .stage{flex:0 0 112px}
+body.inactive *,body.eco *{animation-play-state:paused!important}
+body .log .msg,body #input{font-size:var(--chat-size,16px)}
+#quick{display:flex;gap:6px;margin:-5px 14px 11px;overflow:auto;flex:none}
+#quick button,.edit,.again{color:var(--dim);font-size:12px;background:none;border:none;cursor:pointer}
+#quick button{white-space:nowrap;border:1px solid var(--line);border-radius:14px;padding:4px 9px}
+#quick button:hover,.edit:hover,.again:hover{color:var(--accent)}
+.edit,.again{display:block;padding:3px 0 0;margin-top:3px}
+.edit{margin-left:auto}
+.mini #quick{display:none}
+@media(max-height:560px){#quick{margin-block:0 3px}}

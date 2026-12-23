@@ -49,9 +49,45 @@ def main():
         api._cfg["setup_done"] = False
         api._bootstrap = lambda: None
         api._ensure_voice_pack = lambda: None
+    def restore_bounds():
+        from System import Action
+        from System.Drawing import Rectangle
+        from System.Windows.Forms import Screen, FormWindowState
+        from core.storage import write_json
+        import json
+        form = window.native
+        path = BASE / "window.json"
+
+        def save(sender, event):
+            bounds = form.Bounds if form.WindowState == FormWindowState.Normal else form.RestoreBounds
+            if getattr(api, "_compact", False):
+                bounds = api._normal_bounds
+            try:
+                write_json(path, [bounds.X, bounds.Y, bounds.Width, bounds.Height])
+            except OSError:
+                log.warning("Could not save window position")
+
+        def apply():
+            form.FormClosing += save
+            try:
+                x,y,w,h = json.loads(path.read_text(encoding="utf8"))
+                if not all(type(n) is int and abs(n)<100000 for n in (x,y,w,h)):
+                    return
+                area = Screen.FromRectangle(Rectangle(x,y,w,h)).WorkingArea
+                w,h = min(area.Width,max(390,w)),min(area.Height,max(410,h))
+                form.Bounds = Rectangle(max(area.Left,min(x,area.Right-w)), max(area.Top,min(y,area.Bottom-h)),w,h)
+            except (OSError,ValueError,TypeError):
+                pass
+        form.BeginInvoke(Action(apply))
+
     window = webview.create_window("Ассистент", url=str(UI_DIR / "index.html"), js_api=api,
                                    hidden=smoke, width=1360, height=840, min_size=(390, 410), background_color="#050a12")
     api._window = window
+    if not smoke:
+        window.events.loaded += restore_bounds
+    window.events.minimized += lambda: api._ui("windowHidden", True)
+    window.events.restored += lambda: api._ui("windowHidden", False)
+    window.events.maximized += lambda: api._ui("windowHidden", False)
     window.events.closed += api._shutdown
     api._desktop = Desktop(api)
     window.events.closed += api._desktop.close

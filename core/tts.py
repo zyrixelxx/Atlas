@@ -70,6 +70,8 @@ def _download(url, dest, progress=None):
     with requests.get(url, stream=True, timeout=(10, 60)) as r:
         r.raise_for_status()
         total = int(r.headers.get("content-length", 0))
+        from .capacity import require_space
+        require_space(dest.parent, total or 100 * 2**20)
         done = 0
         last = 0
         with open(tmp, "wb") as f:
@@ -339,6 +341,8 @@ class Speaker:
     def warmup(self):
         """Заранее поднять Piper для голоса текущего языка: первая фраза без паузы на загрузку модели."""
         try:
+            if self.cfg.get("eco") or not self.cfg.get("preload_piper", True):
+                return
             vid = self._voice_model(self.cfg["language"])
             if self._persist_ok and engine_ready() and voice_installed(vid):
                 ratio, speed = self._length_scale()

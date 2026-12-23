@@ -241,6 +241,16 @@ class Ollama:
             o["num_gpu"] = 0          # видеокарта не используется: модель считается на процессоре
         return o
 
+    def check_space(self, name):
+        from urllib.parse import urlsplit
+        from .capacity import require_space
+        if urlsplit(self.url).hostname in ("127.0.0.1", "::1", "localhost"):
+            root = Path.home() / ".ollama" / "models"
+            if not self.using_profile_store:
+                root = Path(os.environ.get("OLLAMA_MODELS") or root)
+            size = next((m["size"] for m in CATALOG if _tag(m["id"]) == _tag(name)), 0)
+            require_space(root, size * 2**30, self.cfg.get("ui_language") == "en")
+
     def warmup(self):
         """Заранее загрузить модель в видеопамять — первый ответ без долгой паузы."""
         m = self.cfg["model"]
@@ -252,14 +262,14 @@ class Ollama:
         except Exception:
             pass
 
-    def unload(self):
-        m = self.cfg["model"]
+    def unload(self, model=None):
+        m = model or self.cfg["model"]
         if not m or "cloud" in m.lower():
             return
         try:
-            requests.post(self.url + "/api/generate", json={"model": m, "keep_alive": 0}, timeout=3)
-        except Exception:
-            pass
+            return requests.post(self.url + "/api/generate", json={"model": m, "keep_alive": 0}, timeout=5).ok
+        except requests.RequestException:
+            return False
 
     def ollama_version(self):
         if self._ver is None:

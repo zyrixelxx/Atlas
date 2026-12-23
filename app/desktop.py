@@ -11,6 +11,7 @@ class Desktop:
         w = self.api._window
         w.show()
         w.restore()
+        self.api._ui("windowHidden", False)
         self.api._ui("focusInput")
 
     def close(self):

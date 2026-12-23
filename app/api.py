@@ -76,7 +76,9 @@ class Api(Preferences):
         self._rec = None
         self._pulls = {}
         self._last_level = 0.0
-        self._last_err = ("", 0.0)
+        self._warm_lock = threading.Lock()
+        self._errors = {}
+        self._error_lock = threading.Lock()
         self._gpu = []
         self._hw = None
 
@@ -87,11 +89,13 @@ class Api(Preferences):
 
     def _notify(self, msg, kind="info"):
         if kind == "error":
+            with self._error_lock:
+                now = time.monotonic()
+                self._errors = {k:v for k,v in self._errors.items() if now-v < 30}
+                if msg in self._errors:
+                    return
+                self._errors[msg] = now
             log.error(msg)
-            text, t = self._last_err
-            if text == msg and time.time() - t < 30:
-                return
-            self._last_err = (msg, time.time())
             beep("error") if self._cfg["sounds"] else None
             self._ui("addMessage", "error", msg, "")
         self._ui("toast", msg, kind)
@@ -244,7 +248,7 @@ class Api(Preferences):
     def _finish(self, task):
         self._latest = dict(id=task.id, timings=task.timings, **task.result.dict())
         if task.result.error and task.result.status == "failed":
-            self._ui("toast", task.result.message, "error")
+            self._notify(task.result.message, "error")
         self._ui("taskDone", self._latest)
         try:
             self._memory.task(task.id, task.status, task.timings["total"], task.result.message)
@@ -265,17 +269,19 @@ class Api(Preferences):
             self._state()
             if source=="voice":
                 cancel.timings["recognition"]=self._listener.latency
-            self._agent.respond(text, cancel, list(files))
+            if source == "regenerate":
+                self._agent.regenerate(text, cancel)
+            else:
+                self._agent.respond(text, cancel, list(files))
         except LLMError as e:
             cancel.result = Result("failed",str(e),error="LLM")
             log.error("LLM")
             chatlog.error(f"LLM: {e}")
-            self._ui("addMessage", "error", str(e), "")
         except Exception as e:
             cancel.result = Result("failed",str(e),error=type(e).__name__)
             log.exception("ошибка обработки запроса")
             chatlog.error(f"{type(e).__name__}: {e}")
-            self._ui("addMessage", "error", f"{type(e).__name__}: {e}", "")
+            cancel.result.message = self._tools.t("Не удалось выполнить запрос. ", "Request failed. ") + str(e)
         finally:
             self._tools.task = None
             chatlog.end()
@@ -390,10 +396,27 @@ class Api(Preferences):
         return self._tools.sources.tool_search_source(source, query, channel, 5)
 
     # ---------------- API для интерфейса ----------------
-    def _probe_hw(self):
+    def _probe_hw(self, force=False):
+        import json
+        from core.storage import write_json
+        path = BASE / "hardware.json"
+        if not force:
+            try:
+                data = json.loads(path.read_text(encoding="utf8"))
+                if (0 <= time.time() - path.stat().st_mtime < 86400
+                        and isinstance(data["gpu"], list) and isinstance(data["cpu"], str)
+                        and all(isinstance(g["total_gb"], (float,int)) for g in data["gpu"])):
+                    self._gpu, self._hw = data["gpu"], data
+                    return
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
         self._gpu = gpu_info()
         log.info("запуск, GPU: %s", self._gpu or "не найдена")
         self._hw = hardware(self._gpu)
+        try:
+            write_json(path, self._hw)
+        except OSError:
+            log.warning("Hardware cache unavailable")
 
     def init(self):
         threading.Thread(target=self._probe_hw, daemon=True).start()     # железо опрашиваем в фоне, окно не ждёт
@@ -408,8 +431,17 @@ class Api(Preferences):
         self._sched.start()
         for issue in issues:
             self._notify(issue,"error")
-        return {"config": dict(self._cfg), "history": self._agent.history[-30:],
+        return {"version": (ROOT / "VERSION").read_text().strip(), "config": dict(self._cfg), "history": self._agent.history[-30:],
                 "profiles": {k: v["label"] for k, v in ttsmod.PROFILES.items()}, "ollama": self._llm.alive()}
+
+    def _warm_model(self):
+        if not self._cfg.get("eco"):
+            with self._warm_lock:
+                self._llm.warmup()
+
+    def _warm_voice(self):
+        with self._warm_lock:
+            self._speaker.warmup()
 
     def _bootstrap(self):
         if self._cfg["voice_enabled"] and sys.platform == "win32":
@@ -427,8 +459,8 @@ class Api(Preferences):
         else:                                                   # облако: нужен ключ (у «другого» провайдера он необязателен)
             ok = self._secrets.has(p) or bool(PROVIDERS[p].get("optional_key"))
             self._ui("ready", ok, self._brain.model_name("smart"), True)
-        if p == "ollama" and any(m["name"]==self._cfg["model"] for m in inst):
-            threading.Thread(target=self._llm.warmup, daemon=True).start()
+        if not self._cfg.get("eco") and p == "ollama" and any(m["name"]==self._cfg["model"] for m in inst):
+            threading.Thread(target=self._warm_model, daemon=True).start()
         if (ram_info()["free_gb"] >= 1.5 and (self._cfg["stt_engine"] == "whisper" or
                 self._cfg["wake_mode"] == "name" or self._cfg["private"])):
             threading.Thread(target=self._listener.preload, daemon=True).start()      # модель речи — в память заранее
@@ -448,7 +480,7 @@ class Api(Preferences):
                     ttsmod.install_voice(vid, lambda d, t, v=vid: self._ui("voiceProgress", v, d, t))
                     self._ui("voiceProgress", vid, 1, 1)
                 if index==0:
-                    threading.Thread(target=self._speaker.warmup, daemon=True).start()
+                    threading.Thread(target=self._warm_voice, daemon=True).start()
             self._ui("voicesChanged")
             self._ui("toast", "Голос готов", "ok")
         except Exception as e:
@@ -465,6 +497,10 @@ class Api(Preferences):
         ext = os.path.splitext(p)[1].lower()
         kind = "image" if ext in self.IMG_EXT else "doc" if ext in self.DOC_EXT else "text" if ext in self.TEXT_EXT else "other"
         return {"path": p, "name": os.path.basename(p), "size": os.path.getsize(p), "kind": kind}
+
+    def regenerate(self, text):
+        if text.strip():
+            self._submit_text(text, "regenerate")
 
     def send(self, text, files=None):
         text = (text or "").strip()
@@ -623,7 +659,7 @@ class Api(Preferences):
             self._desktop.configure()
         if any(k in patch for k in ("stt_model", "stt_device")):
             self._listener.reload_model()
-        if any(k in patch for k in ("voice_profile", "language")) and sys.platform == "win32":
+        if self._cfg["voice_enabled"] and any(k in patch for k in ("voice_profile", "language")) and sys.platform == "win32":
             threading.Thread(target=self._ensure_voice_pack, daemon=True).start()
         return dict(self._cfg)
 
@@ -890,8 +926,7 @@ class Api(Preferences):
 
     def rescan_hardware(self):
         """Заново определить железо (после смены видеокарты или драйвера)."""
-        self._gpu = gpu_info()
-        self._hw = hardware(self._gpu)
+        self._probe_hw(force=True)
         return self.models_state()
 
     def auto_pick_model(self):
@@ -923,13 +958,14 @@ class Api(Preferences):
             try:
                 if not self._llm.ensure_running():
                     raise LLMError("Ollama не запущена. Установите с ollama.com")
+                self._llm.check_space(name)
                 self._llm.pull(name, lambda s, d, t: self._ui("pullProgress", name, s, d, t), cancel)
                 if select or not self._cfg["model"]:
                     self._cfg.update({"model": name})
-                    threading.Thread(target=self._llm.warmup, daemon=True).start()
+                    threading.Thread(target=self._warm_model, daemon=True).start()
                 self._ui("toast", f"Модель {name} скачана", "ok")
             except Exception as e:
-                self._ui("toast", f"{name}: {e}", "error")
+                self._notify(f"{name}: {e}", "error")
             finally:
                 self._pulls.pop(name, None)
                 self._ui("modelsChanged")
@@ -951,7 +987,7 @@ class Api(Preferences):
     def select_model(self, name):
         self._cfg.update({"model": name})
         self._ui("modelsChanged")
-        threading.Thread(target=self._llm.warmup, daemon=True).start()
+        threading.Thread(target=self._warm_model, daemon=True).start()
 
     # ---- голоса ----
     def voices_state(self):

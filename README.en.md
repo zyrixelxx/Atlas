@@ -1,5 +1,13 @@
 # Assistant for Windows
 
+## 8.5.0-beta.5
+
+Performance controls the avatar frame rate, Whisper and Piper preload, and Ollama idle timeout (1, 5, 15 or 30 minutes from the next request). Power saver caps rendering at 15 FPS and skips startup warm-up. Diagnostics reports assistant, WebView2 and system-wide Ollama memory. Turn off the microphone and wait for active work to finish before releasing models.
+
+Appearance controls chat text size, avatar visibility and full-width chat. Window bounds persist across launches. Ask “What can you do?” for local help. Shortcuts insert editable text. Editing sends a new message and requires reattaching files. Regeneration uses the main model with commands disabled. TXT and MD export visible messages.
+
+About opens the data folder and transfers selected interface, performance, speech and generation preferences through JSON. Keys, URLs, paths, instructions, history and commands are excluded. Hardware results are cached for a day and can be refreshed in Model. Local Ollama downloads check catalog estimates plus a 256 MiB reserve. Unknown tags check only the reserve. Remote servers skip the local check.
+
 [Русский](README.md) · [Roadmap](ROADMAP.md)
 
 Desktop chat, speech, timers and scheduled tasks for Windows x64. The beta installer includes Python and dependencies. Windows needs WebView2 Runtime. Install Ollama separately to chat with a local model. Download a model from Settings → Model. Piper, voices and Whisper models require an initial download.

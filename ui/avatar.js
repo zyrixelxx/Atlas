@@ -25,13 +25,28 @@ class Avatar {
     this.observer=new ResizeObserver(this.onResize);
     this.observer.observe(canvas);
     this.resize(); addEventListener('resize', this.onResize);
-    this.last = performance.now(); requestAnimationFrame(ts => this.frame(ts));
+    this.last = performance.now();
+    this.visibility = () => this.schedule();
+    document.addEventListener('visibilitychange',this.visibility);
+    this.inView = true;
+    this.view = new IntersectionObserver(([entry])=>{
+      this.inView = entry.isIntersecting;
+      this.schedule();
+    });
+    this.view.observe(canvas);
+    this.schedule();
   }
   setColors(a, b) { this.col = { a, b }; }
   setAnimated(on) { this.reduce = !on; }
   setStyle(s) { this.style = s; }
   setState(s) { this.state = s; }
-  setPaused(v) { this.paused = !!v; }
+  setPaused(v) { this.paused = !!v; this.schedule(); }
+  schedule() {
+    if(this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    if(!this.dead && !this.paused && !document.hidden && this.inView)
+      this.raf = requestAnimationFrame(t=>{this.raf=0;this.frame(t)});
+  }
   // лицо: конкретное или 'auto' — тогда по эмоции (setEmotion)
   setFace(k) { this.face = k || 'auto'; this.faceRes = this.face === 'auto' ? (Avatar.EMO[this.emotion] || 'smile') : this.face; }
   setEmotion(e) {
@@ -40,7 +55,8 @@ class Avatar {
     this.emotion = e;
     if (this.face === 'auto') { this.faceRes = Avatar.EMO[e]; this.blinkP = 0; }   // смена выражения — через моргание
   }
-  destroy() { this.dead = true; this.observer.disconnect(); removeEventListener('resize', this.onResize); }
+  destroy() { this.dead = true; this.schedule(); clearInterval(this.emotionTimer);
+    document.removeEventListener('visibilitychange',this.visibility); this.view.disconnect(); this.observer.disconnect(); removeEventListener('resize', this.onResize); }
   setLevel(v) { this.target = Math.max(0, Math.min(1.3, v)); }
   resize() {
     const d = devicePixelRatio || 1, r = this.c.getBoundingClientRect();
@@ -257,12 +273,13 @@ class Avatar {
     if (this.dead) return;
     if (this.mini) {                                  // превью в настройках: умирает вместе с канвасом, на скрытом не рисует
       if (!this.c.isConnected) { this.destroy(); return; }
-      if (!this.c.offsetParent) { this.last = ts; requestAnimationFrame(t => this.frame(t)); return; }
+      if (!this.c.offsetParent) { this.last = ts; return; }
     }
-    if (this.paused || document.hidden) { this.last = ts; requestAnimationFrame(t => this.frame(t)); return; }
+    if (this.paused || document.hidden) { this.last = ts; return; }
     // превью — 20 к/с, главный аватар в покое — 30 к/с, при речи/мысли — полная частота
-    const minGap = this.reduce ? 100 : this.mini ? 65 : (this.state === 'idle' ? 40 : 24);
-    if (minGap && ts - this.last < minGap) { requestAnimationFrame(t => this.frame(t)); return; }
+    const fps = this.fps || (this.state === 'idle' ? 30 : 60);
+    const minGap = 1000 / Math.min(this.reduce ? 10 : fps, this.mini ? 15 : 60) - 0.8;
+    if (minGap && ts - this.last < minGap) { this.schedule(); return; }
     const dt = Math.min(0.05, (ts - this.last) / 1000); this.last = ts;
     const g = this.g, w = this.w, h = this.h, cx = w / 2, cy = h / 2 - h * 0.04;
     const R = Math.min(w, h * 0.92) * 0.46, st = this.state, A = this.col.a, B = this.col.b;
@@ -278,11 +295,11 @@ class Avatar {
     this.dt = this.reduce ? 0 : dt;
     if(this.style==='aurora'){
       this.drawAurora(g,cx,cy,R,L,A,B);
-      requestAnimationFrame(t=>this.frame(t));return;
+      this.schedule();return;
     }
     if (this.style === 'face' || this.style === 'facesphere' || this.style === 'sphere') {
       this.drawOrbFace(g, w, h, cx, cy, R, st, L, A, B);
-      requestAnimationFrame(ts => this.frame(ts));
+      this.schedule();
       return;
     }
     const ultron = this.style === 'ultron', friday = this.style === 'friday';
@@ -376,7 +393,7 @@ class Avatar {
       }
     }
     if (ultron && this.glitch > 0 && !this.reduce) g.restore();
-    requestAnimationFrame(ts => this.frame(ts));
+    this.schedule();
   }
 }
 Avatar.FACES = ['smile', 'cat', 'calm', 'happy', 'robot', 'cool', 'wow', 'kawaii', 'sad'];

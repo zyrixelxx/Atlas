@@ -5,9 +5,58 @@ from core import tts
 from core.storage import BASE, issues
 from core.chatlog import LOG_DIR
 from core.log import log
+from .transfer import Transfer
 
 
-class Preferences:
+def process_memory():
+    current = psutil.Process()
+    totals = dict(assistant=current.memory_info().rss, webview=0, ollama=0)
+    children = {p.pid for p in current.children(recursive=True)}
+    for p in psutil.process_iter(["name"]):
+        name = (p.info["name"] or "").lower()
+        if name.startswith("ollama"):
+            group = "ollama"
+        elif p.pid in children and name.startswith("msedgewebview2"):
+            group = "webview"
+        elif p.pid in children and name in ("piper.exe","python.exe","pythonw.exe"):
+            group = "assistant"
+        else:
+            continue
+        try:
+            totals[group] += p.memory_info().rss
+        except psutil.Error:
+            continue
+    return {key:round(value/2**20) for key,value in totals.items()}
+
+
+class Preferences(Transfer):
+    def open_data(self):
+        import os
+        os.startfile(BASE)
+
+    def release_memory(self):
+        import gc
+        if not self._tasks.serial.acquire(blocking=False):
+            return "busy"
+        if not self._warm_lock.acquire(blocking=False):
+            self._tasks.serial.release()
+            return "busy"
+        try:
+            if (self._speaker.speaking or self._speaker._pending or self._listener.running
+                    or self._listener._load_lock.locked()):
+                return "busy"
+            self._listener.reload_model()
+            self._speaker.close()
+            gc.collect()
+            models = {self._cfg["model"]} if self._cfg["main_provider"] == "ollama" else set()
+            if self._cfg["dual_mode"] and self._cfg["fast_provider"] == "ollama":
+                models.add(self._cfg["fast_model"])
+            results = [self._llm.unload(m) for m in models if m and "cloud" not in m.lower()]
+            return "ok" if all(results) else "partial"
+        finally:
+            self._warm_lock.release()
+            self._tasks.serial.release()
+
     def archive(self, query=""):
         return dict(history=self._memory.history(query,100,archive=True), facts=self._memory.entries(),
                     tasks=self._memory.tasks())
@@ -43,7 +92,7 @@ class Preferences:
         l = self._listener
         model = self._cfg["stt_model"]
         size = {"tiny":75,"base":145,"small":485,"medium":1530,"large-v3-turbo":1620}
-        return {"path":str(BASE),"ollama":self._llm.alive(),"models":[m["name"] for m in self._llm.installed(wait=False)],
+        return {"processes":process_memory(), "path":str(BASE),"ollama":self._llm.alive(),"models":[m["name"] for m in self._llm.installed(wait=False)],
                 "piper":tts.engine_ready(),"microphone":l.running,"engine":getattr(l,"_engine",self._cfg["stt_engine"]),
                 "noise":round(float(l.noise),4),"level":round(float(l.last_rms),4),"threshold":round(float(l.thr),4),"latency":l.latency,
                 "whisper":model,"size":size.get(model,"?"),"cached":l.model_cached(),
@@ -71,6 +120,7 @@ class Preferences:
         form = self._window.native
 
         def resize():
+            self._compact = bool(on)
             if on:
                 self._normal_state = form.WindowState
                 form.WindowState = FormWindowState.Normal
@@ -86,6 +136,7 @@ class Preferences:
 
     def to_tray(self):
         if self._desktop and self._desktop.icon and self._desktop.icon.visible:
+            self._ui("windowHidden", True)
             self._window.hide()
         else:
             self._notify("Значок в трее недоступен","error")

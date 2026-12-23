@@ -1,5 +1,18 @@
 // Translate interface labels only. Messages, saved facts and custom commands stay verbatim.
-const labels = new Map(`Язык интерфейса|Interface language
+const labels = new Map(`Производительность|Performance
+О программе|About
+Редактировать|Edit
+Повторить ответ|Regenerate
+Размышляю…|Thinking…
+Освободить память|Free memory
+Процессы ассистента|Assistant processes
+Ollama (вся система)|Ollama (system-wide)
+Включаю микрофон… при первом запуске скачивается модель распознавания речи|Starting the microphone… Speech recognition downloads a model on first use.
+Значок в трее недоступен|Tray icon unavailable
+Голос готов|Voice ready
+Whisper готов к работе.|Whisper is ready.
+Модель вернула пустой ответ. Попробуйте переформулировать или выберите другую модель.|The model returned an empty reply. Try rephrasing or selecting another model.
+Язык интерфейса|Interface language
 Основные|Basics
 Быстрый старт|Quick start
 Общие|General
@@ -259,7 +272,13 @@ function translated(s){
   if(typeof s==='string'&&s.startsWith('Нужен API-ключ:'))return 'Add an API key below for '+s.split(': ')[1].split(' — ')[0]+'.';
   if(typeof s!=='string')return s;
   if(s.endsWith(' — не скачан'))return translated(s.split(" — ")[0].trim())+' — not downloaded';
-  return s.replace(/ГБ/g,'GB').replace(/МБ/g,'MB').replace(/свободно/g,'free')
+  return s.replace(/^Скачиваю голос: /,'Downloading voice: ')
+    .replace(/^Скачиваю голосовой движок Piper .*$/,'Downloading Piper voice engine (~20 MB)…')
+    .replace(/^Модель (.+) скачана$/,'Downloaded $1')
+    .replace(/^Микрофон не запустился: /,'Microphone startup failed: ')
+    .replace(/^Whisper недоступен\. /,'Whisper is unavailable. ')
+    .replace(/^Открыть папку данных$/,'Open data folder')
+    .replace(/ГБ/g,'GB').replace(/МБ/g,'MB').replace(/свободно/g,'free')
     .replace(/доступно модели/g,'available to model').replace(/Определено/g,'Detected')
     .replace(/(\d) мс$/,'$1 ms').replace(/(\d) с$/,'$1 s');
 }
@@ -268,7 +287,7 @@ const originals=new WeakMap();
 function translatePanel(root){
   for(const el of root.querySelectorAll('a,.hint b,.test-res,.test-res i,.rec-banner b,.rec-banner>div,.kl,.banner b,.avopt span,.theme span,.card b,.card span,.hw b,.hw span,.hw-rec,.mrow .meta,.sec .field>div>span,select[data-vm] option,.sec>p,.sec>div>label,small,.pt b,.pt span,.sec option,.badge,.banner,.meta,.sz,.pack-head b,.data-row>span,.time-caption,.time-picker button,#confirmTitle,#confirmWarn,.theme-name,.tile,.av-card span,button,.group,label,h4,summary,.hint,.time-caption,.days span,.chat-head>span,#stateText,.data-row>small,select[data-cfg] option,#jCmd option:nth-child(-n+2),[placeholder],[aria-label],[title]')){
     if(el.hasAttribute('data-menu-lang'))continue;
-    if((el.closest('.md,#log,#attachRow,.archive-msg,#jCmd option:nth-child(n+3),[data-fact]')&&!el.matches('.cp,.mk,.marks,summary'))||el.matches('.data-row>span:last-child'))continue;
+    if((el.closest('.md,#log,#attachRow,.archive-msg,#jCmd option:nth-child(n+3),[data-fact]')&&!el.matches('.cp,.mk,.marks,summary,.again,.edit'))||el.matches('.data-row>span:last-child'))continue;
     if(!el.matches('textarea,input,select'))for(const node of el.childNodes){
       if(node.nodeType!==3)continue;
       const text=node.data.trim();
@@ -303,9 +322,11 @@ function setLocale(lang){
   });
 }
 const topics={
+  performance:'fps memory preload eco whisper piper ollama память экономия предзагрузка выгрузка кадры',
+  about:'version export import folder версия экспорт импорт папка данные',
   setup:'tray hotkey shortcut startup трей клавиши запуск',
   me:'language interface menu english русский английский интерфейса меню response city weather log apps язык ответ город погода журнал приложения',
-  look:'color accent avatar цвет аватар акцент',persona:'name prompt имя характер промт',
+  look:'text size chat размер текста чат color accent avatar цвет аватар акцент',persona:'name prompt имя характер промт',
   model:'ollama api key cloud context ram gpu ключ нейросеть облако контекст память',
   cmd:'record actions music запись действия музыка',sched:'time timer reminder время таймер напоминание',
   src:'rss news telegram wikipedia новости каналы',voice:'piper speed pitch volume скорость громкость тембр озвучка',

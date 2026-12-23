@@ -308,6 +308,29 @@ class Agent(Prompt, Generation):
         return (text + "\n\n" if text else "") + "\n\n".join(parts), images, inline
 
     # ---- основной цикл ----
+    def regenerate(self, text, cancel):
+        """Generate another answer without dispatching commands or executing tools."""
+        self.active_cancel = cancel
+        ep = self.brain.endpoint("smart")
+        history = self.history
+        for i in reversed(range(len(history))):
+            if history[i] == {"role":"user", "content":text}:
+                history = history[:i]
+                break
+        messages = [{"role":"system", "content":self.system_prompt(()) +
+                     " Answer in text only. Do not claim to perform actions."}]
+        if self.cfg["history_limit"]:
+            messages.extend(history[-int(self.cfg["history_limit"]):])
+        messages.append({"role":"user", "content":text})
+        stream = cancellable_stream(lambda: ep.client.chat_stream(ep.model, messages, None, cancel), cancel)
+        answer = "".join(value for kind,value in stream if kind == "token").strip()
+        if cancel.is_set():
+            return
+        if not answer:
+            raise LLMError(self.tools.t("Модель не вернула текст.", "The model returned no text."))
+        self._say_result(answer)
+        self._remember(text,answer)
+
     def respond(self, text, cancel, files=None):
         self.active_cancel = cancel
         self.rules.context = self.context
@@ -320,7 +343,20 @@ class Agent(Prompt, Generation):
         if cancel.is_set():
             return
         if not files:
-            resolved, answer = self.context.resolve(text, self.tools)
+            if text.strip().lower().rstrip("?! .") in ("что ты умеешь", "что умеешь", "what can you do"):
+                en = self.cfg.get("language") == "en" or text.lower().startswith("what")
+                skills = ["answer questions", "work with files", "calculate", "set timers and reminders"] if en else [
+                    "отвечать на вопросы", "работать с файлами", "считать", "ставить таймеры и напоминания"]
+                for enabled, ru, eng in (
+                    (self.cfg.get("cmd_enabled"), "выполнять быстрые команды", "run quick commands"),
+                    (self.cfg.get("voice_enabled"), "озвучивать ответы", "read replies aloud"),
+                    (not self.cfg.get("private"), "запоминать факты", "remember facts"),
+                    (self.cfg.get("agent_desktop"), "управлять рабочим столом с разрешения", "control the desktop with permission")):
+                    if enabled:
+                        skills.append(eng if en else ru)
+                answer = ("I can " if en else "Я умею ") + ", ".join(skills) + "."
+            else:
+                resolved, answer = self.context.resolve(text, self.tools)
             if answer:
                 if hasattr(cancel,"result"):
                     cancel.result = outcome(answer)

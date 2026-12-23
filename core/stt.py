@@ -88,6 +88,8 @@ class Listener:
 
     def preload(self):
         """Прогрев в фоне при запуске: к первому нажатию на микрофон модель уже в памяти."""
+        if self.cfg.get("eco") or not self.cfg.get("preload_whisper", True):
+            return
         if self.cfg["stt_device"] == "cpu" and self._model is None and self.model_cached():
             try:
                 self.load_model(quiet=True)
@@ -101,6 +103,11 @@ class Listener:
                 return
             if self.cfg["stt_device"] == "cuda":
                 _add_cuda_dll_dirs()
+            if not self.model_cached():
+                from .capacity import require_space
+                mb = {"tiny": 80, "base": 150, "small": 500, "medium": 1550, "large-v3-turbo": 1650}
+                require_space(BASE / "models" / "whisper", mb.get(key[0], 3100)*2**20,
+                              self.cfg.get("ui_language") == "en")
             from faster_whisper import WhisperModel
             if not quiet:
                 self.notify("Загружаю модель распознавания речи. При первом запуске она скачивается "
