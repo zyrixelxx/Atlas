@@ -21,6 +21,14 @@ def run(window):
 
     try:
         wait("!!document.querySelector('#personaChoice')")
+        wait("document.querySelectorAll('.welcome button').length===3")
+        js("document.querySelector('.welcome button').click()")
+        wait("document.querySelector('#input').value.includes('памяти') && !document.querySelector('.msg.user')")
+        js("document.querySelector('#input').value=''")
+        js("document.querySelector('#voiceToggle').click()")
+        wait("document.querySelector('#voiceToggle').getAttribute('aria-pressed')==='true'")
+        js("document.querySelector('#voiceToggle').click()")
+        wait("document.querySelector('#voiceToggle').getAttribute('aria-pressed')==='false'")
         js("window.lang=l=>{const e=document.querySelector('#uiLanguage');e.value=l;e.dispatchEvent(new Event('change'))};lang('en')")
         wait("document.documentElement.lang==='en' && document.querySelector('#pageTitle').textContent==='Quick start'")
         js("document.querySelector('[data-work=en]').click()")
@@ -54,6 +62,16 @@ def run(window):
         js("press('[data-act=tdel]')")
         wait("!sel('[data-act=tdel]')")
         js("document.querySelector('#btnCloseSettings').click()")
+        js("press('#voicePrefs')")
+        wait("!!sel('#mictest') || !!sel('[data-act=mictest]')")
+        js("press('#btnCloseSettings');press('#history')")
+        wait("!!sel('#archiveList')")
+        js("press('#btnCloseSettings')")
+        js("window.probe=new Avatar(sel('#avatar').cloneNode());probe.w=300;probe.h=300;probe.setStyle('aurora')")
+        for state in ('recognizing','executing','speaking','thinking','listening','idle'):
+            js(f"probe.setState('{state}');probe.frame(probe.last+120)")
+        wait("Number.isFinite(probe.rot) && Number.isFinite(probe.level)")
+        js("probe.destroy()")
         js("document.querySelector('#mini').click()")
         wait("document.body.classList.contains('mini')")
         for _ in range(50):

@@ -1,4 +1,5 @@
 const extraLabels = {
+  "Аврора": "Aurora",
   "Джарвис": "Jarvis",
   "Опасные команды (удаление, форматирование, выключение) спрашиваются всегда": "Dangerous operations always require confirmation.",
   "Запросы, ответы, мысли модели, вызовы функций и автоматические пометки «врёт / бредит / сделал не так». Папка logs/, хранится 14 дней": "Logs include messages, model reasoning, tool calls and feedback. Files are kept for 14 days.",

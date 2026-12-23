@@ -79,9 +79,7 @@ document.addEventListener('click', async e => {
 function atBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 90; }
 function scroll(force) { if (force || atBottom()) log.scrollTop = log.scrollHeight; }
 function clearEmpty() { const e = $('.empty', log); if (e) e.remove(); }
-function showEmpty() {
-  if (!log.children.length) log.innerHTML = english()?'<div class="empty">Say your assistant’s name and a command, or type below.</div>': `<div class="empty">Скажите «${esc(S.cfg.assistant_name || 'Джарвис')}» и команду — или напишите её ниже.</div>`;
-}
+function showEmpty(){ if(!log.children.length)home.welcome(); }
 function add(cls, html, force) { clearEmpty(); const d = document.createElement('div'); d.className = cls; d.innerHTML = html; log.appendChild(d); scroll(force); return d; }
 function setBusy(b) { S.busy = b; $('#btnStop').hidden = !b; }
 const byId = id => $(`.msg[data-id="${id}"]`, log);
@@ -90,7 +88,7 @@ function renderMsg(m) {
   m._r = requestAnimationFrame(() => { m._r = 0; m.querySelector('.txt').innerHTML = md(m._raw || ''); scroll(); });
 }
 function mkAssistant(id, raw) {
-  const d = add('msg assistant', '<div class="txt md"></div>'); d.dataset.id = id; d._raw = raw || ''; d._think = '';
+  const d = add('msg assistant', '<div class="txt md"></div>'); d.dataset.speaker=$('#brandName').textContent; d.dataset.id = id; d._raw = raw || ''; d._think = '';
   if (raw) d.querySelector('.txt').innerHTML = md(raw);
   return d;
 }
@@ -167,28 +165,26 @@ const ui = window.ui = {
     d.querySelector('[data-k=cmd]').dataset.text = cmd; d.querySelector('[data-k=out]').dataset.text = out || '';
   },
   setState(s) {
-    document.body.dataset.state = s; avatar.setState(s);
+    document.body.dataset.state = s; avatar.setState(s); home.refresh();
     if (s !== 'thinking' && avatar.emotion === 'tech') avatar.setEmotion(S.emo || 'neutral');   // «робот» только пока выполняется команда
     $('#stateText').textContent = tr(STATE_LABEL[s] || s);
     if (s === 'idle' || s === 'listening') setBusy(false);
     if (s === 'speaking') setBusy(true);
   },
   setLevel(v) { avatar.setLevel(v); if (S.mic) $('#meter i').style.width = Math.min(100, v * 100) + '%'; },
+  voiceEnabled(on){S.cfg.voice_enabled=on;home.refresh();},
   setMic(on) {
     if($("[data-work=mic]"))$("[data-work=mic]").textContent=on?"Микрофон включён":"Микрофон выключен";
-    S.mic = on; S.micPending = false;
+    S.mic = on; S.micPending = false; if(!on)pttUp();
     const b = $('#btnMic'); b.classList.remove('loading'); b.setAttribute('aria-pressed', on);
     $('#meter').hidden = !on; if (!on) $('#meter i').style.width = '0';
-    micTitle();
+    micTitle(); home.refresh();
   },
   caption(t) { $('#caption').textContent = t || ''; if (t) feel(t); },
   heard(t, ok) {
-    const h = $('#heard'); h.textContent = (ok ? 'услышал: ' : 'слышу: ') + t;
+    const h = $('#heard'); h.textContent = ok? t : '';
     clearTimeout(ui._h); ui._h = setTimeout(() => h.textContent = '', 6000);
-    if (!ok) { // микрофон работает, но фраза не обращена к ассистенту — покажем, чтобы было понятно
-      const g = $('.ghost', log); if (g) g.remove();
-      add('ghost', `услышал: «${esc(t)}» — начните фразу с имени «${esc(S.cfg.assistant_name)}» (или отключите режим «по имени» в Настройки → Слух)`);
-    }
+    if(!ok)h.textContent=english()?'Say my name first':'Начните фразу с моего имени';
   },
   toast(msg, kind = 'info') {
     const d = document.createElement('div'); d.className = 'toast ' + kind; d.textContent = tr(msg); $('#toasts').appendChild(d);
@@ -254,7 +250,7 @@ function autosize() { const i = $('#input'); i.style.height = 'auto'; i.style.he
 log.addEventListener('click', e => { const a = e.target.closest('.srcs a'); if (a) { e.preventDefault(); api.open_link(a.dataset.url); } });
 $('#composer').addEventListener('submit', e => { e.preventDefault(); send(); });
 $('#input').addEventListener('input', autosize);
-$('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+$('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 $('#btnStop').onclick = () => { api.stop(); setBusy(false); };
 const mic = $('#btnMic');
 let pttHeld = false;
@@ -262,16 +258,16 @@ function micTitle() {
   const ptt = S.cfg.mic_mode === 'ptt';
   mic.title = tr(ptt ? 'Удерживайте и говорите (или клавиша F2)' : (S.mic ? 'Выключить микрофон' : 'Включить микрофон'));
 }
-function pttDown() { if (pttHeld) return; pttHeld = true; mic.classList.add('hold'); api.ptt(true); }
-function pttUp() { if (!pttHeld) return; pttHeld = false; mic.classList.remove('hold'); api.ptt(false); }
+function pttDown() { if (pttHeld) return; pttHeld = true; mic.classList.add('hold'); home.refresh(); api.ptt(true); }
+function pttUp() { if (!pttHeld) return; pttHeld = false; mic.classList.remove('hold'); home.refresh(); api.ptt(false); }
 mic.addEventListener('click', () => {
   if (S.cfg.mic_mode === 'ptt') return;
-  if (S.mic || S.micPending) { S.micPending = false; mic.classList.remove('loading'); api.toggle_mic(false); }
-  else { S.micPending = true; mic.classList.add('loading'); ui.toast('Включаю микрофон… при первом запуске скачивается модель распознавания речи'); api.toggle_mic(true); }
+  if (S.mic || S.micPending) { S.micPending = false; home.refresh(); mic.classList.remove('loading'); api.toggle_mic(false); }
+  else { S.micPending = true; home.refresh(); mic.classList.add('loading'); ui.toast('Включаю микрофон… при первом запуске скачивается модель распознавания речи'); api.toggle_mic(true); }
 });
 mic.addEventListener('pointerdown', e => { if (S.cfg.mic_mode === 'ptt') { e.preventDefault(); pttDown(); } });
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => mic.addEventListener(ev, () => { if (S.cfg.mic_mode === 'ptt') pttUp(); }));
-addEventListener('keydown', e => { if (e.key === 'F2' && !e.repeat && S.cfg.mic_mode === 'ptt') { e.preventDefault(); pttDown(); } });
+addEventListener('keydown', e => { if ($('#overlay').hidden && e.key === 'F2' && !e.repeat && S.cfg.mic_mode === 'ptt') { e.preventDefault(); pttDown(); } });
 addEventListener('keyup', e => { if (e.key === 'F2') pttUp(); });
 $('#btnClear').onclick = () => { api.clear_chat(); log.innerHTML = ''; showEmpty(); };
 $('#btnSettings').onclick = () => openSettings();
@@ -292,6 +288,7 @@ addEventListener('keydown', e => {
 
 /* ---------- внешний вид ---------- */
 function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function autoShape(c){return !c.voice_profile||c.voice_profile==='jarvis'?'aurora':c.voice_profile;}
 function applyLook() {
   const c = S.cfg, root = document.body.style;
   document.body.dataset.theme = c.theme || 'arc';
@@ -302,10 +299,11 @@ function applyLook() {
   else ['--accent', '--accent-rgb', '--accent2', '--accent2-rgb'].forEach(k => root.removeProperty(k));
   avatar.setColors(A, B);
   const type = c.avatar_type || 'reactor';
-  avatar.setStyle(type === 'reactor' ? (c.reactor_shape && c.reactor_shape !== 'auto' ? c.reactor_shape : (c.voice_profile || 'jarvis')) : type);
+  avatar.setStyle(type === 'reactor' ? (c.reactor_shape && c.reactor_shape !== 'auto' ? c.reactor_shape : autoShape(c)) : type);
   avatar.setFace(c.face_kind || 'auto');
   $('#brandName').textContent = tr(c.assistant_name || 'Джарвис');
   document.title = c.assistant_name || 'Ассистент';
+  home.refresh();
 }
 function refreshChips() {
   const m = $('#modelChip'), c = S.cfg, pl = (S.prov && S.prov.providers) || [];
@@ -373,8 +371,8 @@ function mountPreviews() {
   document.querySelectorAll('#tabContent canvas[data-pv]').forEach(cv => {
     const [kind, val] = cv.dataset.pv.split(':');
     const a = new Avatar(cv, { mini: true }); pvAvatars.push(a); a.setColors(cols.a, cols.b); a.setState('idle');
-    if (kind === 'type') { a.setStyle(val === 'reactor' ? (c.reactor_shape && c.reactor_shape !== 'auto' ? c.reactor_shape : (c.voice_profile || 'jarvis')) : val); a.setFace(c.face_kind && c.face_kind !== 'auto' ? c.face_kind : 'smile'); }
-    else if (kind === 'shape') a.setStyle(val === 'auto' ? (c.voice_profile || 'jarvis') : val);
+    if (kind === 'type') { a.setStyle(val === 'reactor' ? (c.reactor_shape && c.reactor_shape !== 'auto' ? c.reactor_shape : autoShape(c)) : val); a.setFace(c.face_kind && c.face_kind !== 'auto' ? c.face_kind : 'smile'); }
+    else if (kind === 'shape') a.setStyle(val === 'auto' ? autoShape(c) : val);
     else if (kind === 'face') {
       a.setStyle(type === 'facesphere' ? 'facesphere' : 'face'); a.setFace(val);
       if (val === 'auto') { const list = ['neutral', 'joy', 'surprise', 'joke', 'cute', 'sad', 'tech', 'cat']; let i = 0; const tm = setInterval(() => { if (a.dead) return clearInterval(tm); a.setEmotion(list[++i % list.length]); }, 1500); }
@@ -544,7 +542,7 @@ function tabLook(c) {
   const type = c.avatar_type || 'reactor', shape = c.reactor_shape || 'auto', fk = c.face_kind || 'auto';
   let h = `<div class="sec tight"><h4>Аватар</h4><div class="avgrid">${[['reactor', 'Реактор'], ['sphere', 'Сфера из точек'], ['face', 'Лицо'], ['facesphere', 'Лицо + сфера']].map(([k, n]) => tile('atype', k, n, 'type:' + k, type === k)).join('')}</div></div>`;
   if (type === 'reactor') {
-    h += `<div class="sec tight"><h4>Форма реактора</h4><div class="avgrid sm">${[['auto', 'Авто по голосу'], ['jarvis', 'Реактор'], ['friday', 'Мягкие кольца'], ['ultron', 'Шестигранник']].map(([k, n]) => tile('rshape', k, n, 'shape:' + k, shape === k, 'sm')).join('')}</div></div>`;
+    h += `<div class="sec tight"><h4>Форма реактора</h4><div class="avgrid sm">${[['auto', 'Авто по голосу'], ['aurora','Аврора'], ['jarvis', 'Реактор'], ['friday', 'Мягкие кольца'], ['ultron', 'Шестигранник']].map(([k, n]) => tile('rshape', k, n, 'shape:' + k, shape === k, 'sm')).join('')}</div></div>`;
   } else if (type === 'sphere') {
     h += `<p class="hint">Шар из точек: в покое дышит, при прослушивании по нему бежит волна, при размышлении сканирует меридианом, при речи вздымается волнами.</p>`;
   } else {
@@ -905,6 +903,7 @@ document.querySelector('#uiLanguage').onchange=async e=>{
   if(S.tab==='cmd'&&!S.cmdEdit)await loadTab();
 };
 
+const home=initHome({$,S,patch,openSettings,pttDown,pttUp,autosize});
 let booted = false;
 const go = () => { if (!booted) { booted = true; boot(); } };
 addEventListener('pywebviewready', go);

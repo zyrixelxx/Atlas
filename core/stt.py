@@ -179,11 +179,19 @@ class Listener:
             return
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2)
+            if self._thread.is_alive():
+                self.on_active(False)
+                self.notify("Microphone is still closing. Try again." if self.cfg.get("ui_language")=="en"
+                            else "Микрофон ещё отключается. Попробуйте снова.", "info")
+                return
+        with self._q.mutex:
+            self._q.queue.clear()
         self.running = True
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
     def stop(self):
+        self._ptt = False
         self.running = False
         self.on_level(0)
 
@@ -254,7 +262,8 @@ class Listener:
     def _loop(self):
         noise = 0.003
         self.thr = 0.008
-        interrupt = collections.deque(maxlen=40)
+        interrupt = collections.deque(maxlen=56)
+        lead = collections.deque(maxlen=5)
         quiet = 0
         pre = collections.deque(maxlen=14)           # ~0.4 с до начала речи
         seg, speaking, silence, above, voiced = [], False, 0, 0, 0
@@ -294,6 +303,11 @@ class Listener:
                 if self._ptt:
                     ptt_on = True
                     ptt_buf.append(block)
+                    if len(ptt_buf) >= 1000:
+                        self._ptt = False
+                        ptt_buf, ptt_on = [], False
+                        self.notify("Recording limit reached. Try a shorter phrase." if self.cfg.get("ui_language")=="en"
+                                    else "Запись остановлена через 30 секунд. Скажите фразу короче.", "info")
                 elif ptt_on:
                     ptt_on = False
                     audio, ptt_buf = np.concatenate(ptt_buf), []
@@ -302,19 +316,27 @@ class Listener:
                     with self._q.mutex:
                         self._q.queue.clear()
                 continue
+            if ptt_on:
+                ptt_buf, ptt_on = [], False
+                self._ptt = False
             # --- автоматический режим ---
             if time.time() < self.mute_until:
                 if self._model is not None:
-                    if rms > self.thr * 1.5:
-                        quiet = 0
+                    # Keep the onset and quiet consonants in short stop phrases.
+                    loud = rms > self.thr * 1.5
+                    if not interrupt and not loud:
+                        lead.append(block)
+                    else:
+                        if not interrupt:
+                            interrupt.extend(lead)
+                            lead.clear()
                         interrupt.append(block)
-                    elif interrupt:
-                        quiet += 1
+                        quiet = 0 if loud else quiet + 1
                         if quiet >= 6:
-                            if len(interrupt)>=7:
+                            if len(interrupt) >= 14:
                                 try:
-                                    heard = self._transcribe_audio(np.concatenate(interrupt),False)
-                                    if heard.lower().strip(" !?.") in ("стоп","замолчи","stop"):
+                                    heard = self._transcribe_audio(np.concatenate(interrupt), False, interrupt=True)
+                                    if self.running and heard.lower().strip(" !?.,") in ("стоп","замолчи","хватит","stop","stop talking","be quiet"):
                                         self.on_text("стоп", True)
                                 except Exception:
                                     log.exception("interrupt")
@@ -324,6 +346,7 @@ class Listener:
                 self.on_level(0)
                 continue
             interrupt.clear()
+            lead.clear()
             self.on_level(rms)
             thr = self.thr
             if not speaking:
@@ -412,7 +435,7 @@ class Listener:
             self._fallback_cpu(e)
             return self._transcribe_audio(audio, retry)
 
-    def _transcribe_audio(self, audio, retry=True):
+    def _transcribe_audio(self, audio, retry=True, *, interrupt=False):
         self.load_model()
         peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
         if peak < 1e-4:
@@ -421,10 +444,14 @@ class Listener:
         lang = self.cfg["stt_language"]
         lang = None if lang == "auto" else lang
         # имя ассистента как подсказка нужно только в режиме «по имени»; иначе Whisper любит «слышать» его в шуме
-        hot = self.cfg["assistant_name"] if self.cfg["wake_mode"] == "name" else None
+        hot = self.cfg["assistant_name"] if not interrupt and self.cfg["wake_mode"] == "name" else None
+
+        if interrupt:
+            hot = {"ru":"Стоп. Замолчи. Хватит.", "en":"Stop. Stop talking. Be quiet."}.get(
+                lang, "Стоп. Замолчи. Stop. Stop talking.")
 
         def run(vad_on):
-            kw = dict(language=lang, beam_size=5, condition_on_previous_text=False, temperature=0.0,
+            kw = dict(language=lang, beam_size=3 if interrupt else 5, condition_on_previous_text=False, temperature=0.0,
                       no_speech_threshold=0.6, vad_filter=vad_on, without_timestamps=True,
                       vad_parameters=dict(threshold=0.35, min_silence_duration_ms=700, speech_pad_ms=300))
             if hot:
@@ -434,10 +461,12 @@ class Listener:
                     segs, _ = self._model.transcribe(audio, **kw)
             else:
                 segs, _ = self._model.transcribe(audio, **kw)
-            parts = [s.text.strip() for s in segs if not (s.no_speech_prob > 0.8 and s.avg_logprob < -1.0)]
+            parts = [s.text.strip() for s in segs
+                     if not (s.no_speech_prob > 0.8 and s.avg_logprob < -1.0)
+                     and (not interrupt or s.avg_logprob >= -0.65)]
             return " ".join(p for p in parts if p).strip()
 
-        text = run(True)
+        text = run(not interrupt)
         if not text and retry:
             text = run(False)          # строгий VAD мог отрезать тихую речь (повтор — только для кнопки/проверки)
         return self._clean(text)

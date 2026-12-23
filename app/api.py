@@ -138,6 +138,9 @@ class Api(Preferences):
             hint = ("Удерживайте кнопку микрофона и говорите." if self._cfg["mic_mode"] == "ptt" else
                     ("Микрофон включён. Начинайте фразу с имени «%s»." % self._cfg["assistant_name"]
                      if self._cfg["wake_mode"] == "name" else "Микрофон включён. Говорите."))
+            if self._cfg.get("ui_language")=="en":
+                hint = ("Hold F2 or the microphone button to talk." if self._cfg["mic_mode"]=="ptt"
+                        else "Say the wake word first." if self._cfg["wake_mode"]=="name" else "Microphone on.")
             self._ui("toast", hint, "ok")
             if self._cfg["sounds"]:
                 beep("start")
@@ -187,20 +190,32 @@ class Api(Preferences):
         return ok and not (task and task.is_set())
 
     def _on_voice(self, text, forced=False):
-        vc = self._voice_confirm
-        if vc and vc in self._confirms:                       # ждём «да/нет» на подтверждение опасной команды
-            t = norm(text)
-            if VOICE_YES.match(t) or VOICE_NO.match(t):
-                self._ui("heard", text, True)
-                self.confirm_result(vc, bool(VOICE_YES.match(t)))
-                self._ui("confirmDone", vc)
-                return
         name = self._cfg["assistant_name"]
         hit, rest = strip_name(text, name)
+        intent = norm(rest if hit else text).strip(" .")
+        if intent in ("стоп", "stop", "stop talking", "be quiet", "замолчи", "хватит", "помолчи", "отмена", "cancel"):
+            if forced or hit or self._thinking or self._speaker.speaking or self._voice_confirm or time.time()<self._conv_until:
+                self.stop()
+            return
+        vc = self._voice_confirm
+        if vc and vc in self._confirms:                       # ждём «да/нет» на подтверждение опасной команды
+            t = intent
+            if VOICE_YES.fullmatch(t) or VOICE_NO.fullmatch(t):
+                self._ui("heard", text, True)
+                self.confirm_result(vc, bool(VOICE_YES.fullmatch(t)))
+                self._ui("confirmDone", vc)
+            return
         active = time.time() < self._conv_until
         if self._cfg["wake_mode"] == "name" and not forced and not hit and not active:
-            self._ui("heard", text, False)
-            chatlog.note(f"услышано, но проигнорировано (нет имени «{name}»): {text}")
+            self._ui("heard", "", False)
+            return
+        if intent in ("выключи микрофон", "отключи микрофон", "mute microphone", "turn off the microphone"):
+            self.toggle_mic(False)
+            return
+        if intent in ("выключи озвучку", "включи озвучку", "mute replies", "unmute replies"):
+            enabled = intent in ("включи озвучку", "unmute replies")
+            self.set_config({"voice_enabled": enabled})
+            self._ui("voiceEnabled",enabled)
             return
         self._ui("heard", text, True)
         if self._cfg["sounds"]:
@@ -265,7 +280,7 @@ class Api(Preferences):
             self._tools.task = None
             chatlog.end()
             self._thinking = False
-            if source=="voice":
+            if source=="voice" and not cancel.is_set() and self._listener.running:
                 self._conv_until = time.time() + 25
             self._state()
 
@@ -542,6 +557,7 @@ class Api(Preferences):
             return {"ok": False, "error": str(e)[:200]}
 
     def stop(self):
+        self._conv_until = 0
         chatlog.cancelled()
         self._stop_all()
         self._thinking = False
@@ -551,6 +567,7 @@ class Api(Preferences):
         if on:
             self._listener.start()
         else:
+            self._conv_until = 0
             self._listener.stop()
             self._ui("setMic", False)
             self._state()
@@ -559,8 +576,14 @@ class Api(Preferences):
     def ptt(self, down):
         """Кнопка «удерживать и говорить»."""
         if down:
+            if self._cfg["mic_mode"] != "ptt":
+                return
+            if self._speaker.speaking:
+                self._speaker.stop()
             if not self._listener.running:
                 self._listener.start()
+            if not self._listener.running:
+                return
             self._listener.ptt_down()
             if self._cfg["sounds"]:
                 beep("start")
@@ -591,6 +614,11 @@ class Api(Preferences):
                 self._cfg.update(patch)
         else:
             self._cfg.update(patch)
+        if patch.get("voice_enabled") is False:
+            self._speaker.stop()
+        if "mic_mode" in patch or "wake_mode" in patch:
+            self._listener.ptt_up()
+            self._conv_until = 0
         if self._desktop and ("hotkey" in patch or "tray" in patch or "ui_language" in patch):
             self._desktop.configure()
         if any(k in patch for k in ("stt_model", "stt_device")):

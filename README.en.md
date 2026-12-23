@@ -8,6 +8,12 @@ Choose English at the top of Settings. Set the response language in General and 
 
 The profile lives in %LOCALAPPDATA%\Assistant. Source and installed builds share this profile by default. Close the app including the tray before updating. Uninstalling keeps the profile. Private mode disables new chat and fact storage. Google recognition sends audio to the cloud. Online tools and remote models may send text.
 
+## Chat and speech
+
+Click a suggestion to edit it before sending. Press Ctrl+M in automatic mode or hold F2 in push-to-talk mode. Esc stops the current response. After activation, try “mute microphone”, “mute replies” or “unmute replies”. During playback, voice interruption requires a loaded local Whisper model. Background noise and speaker echo can affect detection.
+
+Choose Appearance → Reactor → Aurora for the new animated avatar or select the classic reactor.
+
 ## Development
 
 Use Python 3.12 x64 and run run.bat. Run run.bat --check for dependency checks and run.bat --smoke for a disposable WebView2 session. Build from a clean checkout using packaging/build.ps1 with -Compiler pointing to Inno Setup 7.1.1 ISCC.exe. The unsigned installer and SHA-256 are written to dist.

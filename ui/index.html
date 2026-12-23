@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="workspace.css">
 <link rel="stylesheet" href="schedule.css">
 <link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="home.css">
 <script>
 /* если в интерфейсе случится ошибка, показать её внизу окна, а не молча остаться с пустым экраном */
 (function () {
@@ -24,7 +25,7 @@
 <body data-theme="arc" data-state="idle">
 <div id="app">
   <header class="top">
-    <div class="brand"><span id="brandName">Джарвис</span><span id="stateText" class="state-text">ожидаю</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 14v4M10 8v16M16 3v26M22 8v16M28 14v4"/></svg><span id="brandName">Джарвис</span><span id="stateText" class="state-text">ожидаю</span></div>
     <div class="top-right">
       <span id="dlPill" class="pill dl" hidden></span>
       <button class="pill" id="weatherChip" title="Погода" hidden></button>
@@ -40,12 +41,14 @@
   <main class="split">
     <section class="chat chamfer"><div class="chamfer-in">
       <div class="chat-head">
-        <span>Диалог</span>
+        <span>Диалог</span><div class="grow"></div>
+        <button id="history" class="icon-btn small"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v6l4 2"/></svg></button>
         <button class="icon-btn small" id="btnClear" title="Очистить диалог" aria-label="Очистить диалог">
           <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
         </button>
       </div>
       <div id="log" class="log" aria-live="polite"></div>
+      <button id="latest" hidden>↓</button>
       <div id="meter" class="meter" hidden><i></i></div>
       <div id="attachRow" class="attach-row" hidden></div>
       <form id="composer" class="composer" autocomplete="off">
@@ -67,6 +70,10 @@
 
     <section class="stage">
       <canvas id="avatar" aria-hidden="true"></canvas>
+      <div class="voice-bar"><button id="voiceToggle" class="icon-btn"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="sound" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="silent" d="M16 9l6 6m0-6-6 6"/></svg></button>
+      <button id="voiceMain"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0m-7 7v3"/></svg><span></span></button>
+      <button id="voicePrefs" class="icon-btn"><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 5h4v4H9ZM13 15h4v4h-4Z"/></svg></button></div>
+      <p id="voiceHint"></p>
       <i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i>
       <div class="caption-wrap">
         <p id="caption" class="caption"></p>
@@ -117,6 +124,8 @@
 <script src="english.js"></script>
 <script src="locale.js"></script>
 <script src="avatar.js"></script>
+<script src="aurora.js"></script>
+<script src="home.js"></script>
 <script src="schedule.js"></script>
 <script src="workspace.js"></script>
 <script src="app.js"></script>

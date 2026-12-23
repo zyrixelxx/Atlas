@@ -22,6 +22,8 @@ class Avatar {
     if (this.mini) this.t = Math.random() * 8;
     this.gx = 0; this.gy = 0; this.mo = 0; this.blinkP = -1; this.blinkWait = 2.5;
     this.onResize = () => this.resize();
+    this.observer=new ResizeObserver(this.onResize);
+    this.observer.observe(canvas);
     this.resize(); addEventListener('resize', this.onResize);
     this.last = performance.now(); requestAnimationFrame(ts => this.frame(ts));
   }
@@ -37,7 +39,7 @@ class Avatar {
     this.emotion = e;
     if (this.face === 'auto') { this.faceRes = Avatar.EMO[e]; this.blinkP = 0; }   // смена выражения — через моргание
   }
-  destroy() { this.dead = true; removeEventListener('resize', this.onResize); }
+  destroy() { this.dead = true; this.observer.disconnect(); removeEventListener('resize', this.onResize); }
   setLevel(v) { this.target = Math.max(0, Math.min(1.3, v)); }
   resize() {
     const d = devicePixelRatio || 1, r = this.c.getBoundingClientRect();
@@ -259,19 +261,25 @@ class Avatar {
     }
     if (this.paused || document.hidden) { this.last = ts; requestAnimationFrame(t => this.frame(t)); return; }
     // превью — 20 к/с, главный аватар в покое — 30 к/с, при речи/мысли — полная частота
-    const minGap = this.mini ? 48 : (this.state === 'idle' ? 32 : 0);
+    const minGap = this.reduce ? 100 : this.mini ? 65 : (this.state === 'idle' ? 40 : 24);
     if (minGap && ts - this.last < minGap) { requestAnimationFrame(t => this.frame(t)); return; }
     const dt = Math.min(0.05, (ts - this.last) / 1000); this.last = ts;
     const g = this.g, w = this.w, h = this.h, cx = w / 2, cy = h / 2 - h * 0.04;
     const R = Math.min(w, h * 0.92) * 0.46, st = this.state, A = this.col.a, B = this.col.b;
-    const sp = { idle: .12, listening: .22, thinking: 1.1, speaking: .38 }[st] * (this.reduce ? .3 : 1);
-    this.t += dt; this.rot += dt * sp;
+    const speed = {idle:.24,listening:.43,recognizing:.84,thinking:1.1,executing:1.45,speaking:.6}[st] ?? .24;
+    this.speed=(this.speed??speed)+(speed-(this.speed??speed))*(1-Math.exp(-dt*5));
+    if(!this.reduce){this.t+=dt;this.rot+=dt*this.speed;}
     const ease = this.target > this.level ? .35 : .12;
     this.level += (this.target - this.level) * ease;
     let L = this.level;
     if (st === 'idle') L = .10 + .05 * Math.sin(this.t * 1.4);
     if (st === 'thinking') L = .22 + .12 * Math.sin(this.t * 7);
-    this.dt = dt;
+    if(this.reduce)L=0.12;
+    this.dt = this.reduce ? 0 : dt;
+    if(this.style==='aurora'){
+      this.drawAurora(g,cx,cy,R,L,A,B);
+      requestAnimationFrame(t=>this.frame(t));return;
+    }
     if (this.style === 'face' || this.style === 'facesphere' || this.style === 'sphere') {
       this.drawOrbFace(g, w, h, cx, cy, R, st, L, A, B);
       requestAnimationFrame(ts => this.frame(ts));
