@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Atlas">
+<defs><linearGradient id="ice" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#cbfbff"/><stop offset=".5" stop-color="#4dddff"/><stop offset="1" stop-color="#557aff"/></linearGradient></defs>
+<rect width="128" height="128" rx="30" fill="#081629"/><path d="M18 101 56 22q8-16 16 0l38 79H90L64 46l-26 55Z" fill="url(#ice)"/>
+<path d="M14 85Q57 92 103 49" stroke="#43efd6" stroke-width="9" stroke-linecap="round" fill="none"/>
+<circle cx="105" cy="46" r="9" fill="#fff"/></svg>

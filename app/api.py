@@ -475,6 +475,11 @@ class Api(Preferences):
             prof = ttsmod.PROFILES[self._cfg["voice_profile"]]
             order = [prof[self._cfg["language"]], prof["en" if self._cfg["language"] == "ru" else "ru"]]
             for index,vid in enumerate(order):
+                # Keep uncertain third-party voices opt-in. Existing local files still work.
+                if not ttsmod.voice_installed(vid) and vid not in {
+                        "ru_RU-dmitri-medium", "ru_RU-denis-medium",
+                        "en_GB-jenny_dioco-medium", "en_GB-northern_english_male-medium"}:
+                    continue
                 if not ttsmod.voice_installed(vid):
                     self._ui("toast", f"Скачиваю голос: {ttsmod.CATALOG[vid]['label']}…", "info")
                     ttsmod.install_voice(vid, lambda d, t, v=vid: self._ui("voiceProgress", v, d, t))
@@ -482,7 +487,11 @@ class Api(Preferences):
                 if index==0:
                     threading.Thread(target=self._warm_voice, daemon=True).start()
             self._ui("voicesChanged")
-            self._ui("toast", "Голос готов", "ok")
+            if ttsmod.voice_installed(order[0]):
+                self._ui("toast", "Голос готов", "ok")
+            else:
+                self._ui("toast", "Choose a voice in Settings → Voice." if self._cfg.get("ui_language") == "en"
+                         else "Выберите голос в настройках озвучки.", "info")
         except Exception as e:
             log.exception("загрузка голоса")
             self._notify("Не удалось скачать голос: " + str(e)[:140], "error")

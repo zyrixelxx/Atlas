@@ -318,7 +318,7 @@ function applyLook() {
   avatar.setStyle(type === 'reactor' ? (c.reactor_shape && c.reactor_shape !== 'auto' ? c.reactor_shape : autoShape(c)) : type);
   avatar.setFace(c.face_kind || 'auto');
   $('#brandName').textContent = tr(c.assistant_name || 'Джарвис');
-  document.title = c.assistant_name || 'Ассистент';
+  document.title = 'Atlas · ' + $('#brandName').textContent;
   home.refresh();
 }
 function refreshChips() {
@@ -546,7 +546,7 @@ function tabVoice(c) {
    <div class="field"><label>Громкость голоса</label><div>${rng('voice_volume', c.voice_volume, .2, 1, .05)}</div></div>
    <div class="field"><label>Читать вслух не больше предложений<small>Остальное остаётся в чате. Код и команды вслух не читаются никогда</small></label><div>${rng('voice_max_sentences', c.voice_max_sentences, 1, 12, 1)}</div></div>
    <button class="btn" data-act="testvoice">Проверить голос</button></div>`;
-  h += `<div class="sec"><h4>Свой голос Piper</h4><div class="field"><input type="text" id="customVoice" placeholder="https://…/голос.onnx" style="flex:1"><button class="btn sm" data-act="customvoice">Скачать</button></div><div class="bar" data-vprog="custom"><i></i></div><p class="hint">Рядом должен лежать файл с тем же именем и окончанием .onnx.json. Любую модель можно взять на huggingface.co (Piper voices) — например, фанатский голос Джарвиса, если найдёте проверенный.</p></div>`;
+  h += `<div class="sec"><h4>Свой голос Piper</h4><div class="field"><input type="text" id="customVoice" placeholder="https://…/голос.onnx" style="flex:1"><button class="btn sm" data-act="customvoice">Скачать</button></div><div class="bar" data-vprog="custom"><i></i></div><p class="hint">Рядом должен лежать файл с тем же именем и окончанием .onnx.json. Перед загрузкой проверьте лицензию голоса и совместимость с движком.</p></div>`;
   return h;
 }
 function tabListen(c) {
@@ -1016,7 +1016,7 @@ function moreSettings(c){
     prefField('Whisper',sw('preload_whisper',c.preload_whisper),t('Для скачанной модели на CPU при наличии свободной памяти.','For cached CPU models when memory is available.'))+
     prefField('Piper',sw('preload_piper',c.preload_piper),t('Ускоряет первую фразу при включённой озвучке.','Speeds up the first spoken reply when voice is enabled.'))+
     prefButton('free',t('Освободить память','Free memory'))+'</div>';
-  if(S.tab==='about')return '<div class="sec"><h4>Assistant · '+esc(S.version)+'</h4><ul>'+
+  if(S.tab==='about')return '<div class="sec"><h4>Atlas · '+esc(S.version)+'</h4><ul>'+
     [t('Управление FPS, предзагрузкой и памятью.','Frame rate, preloading and memory controls.'),
      t('Настраиваемый чат, быстрые команды и повтор ответа.','Adjustable chat, shortcuts and regeneration.'),
      t('Экспорт диалога и перенос настроек.','Chat export and portable preferences.')].map(v=>'<li>'+v+'</li>').join('')+

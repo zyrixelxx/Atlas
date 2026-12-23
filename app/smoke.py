@@ -117,7 +117,7 @@ def run(window):
         js("press('#btnSettings');press('[data-tab=performance]')")
         wait("!!sel('[data-cfg=avatar_fps]') && sel('[data-cfg=keep_alive]').options.length===4")
         js("press('[data-tab=about]')")
-        wait("sel('#tabContent').innerText.includes('Assistant · ') && !!sel('[data-pref=save]')")
+        wait("sel('#tabContent').innerText.includes('Atlas · ') && !!sel('[data-pref=save]')")
         js("press('[data-tab=look]')")
         wait("!!sel('[data-cfg=wide_chat]')")
         js("press('[data-cfg=wide_chat]')")

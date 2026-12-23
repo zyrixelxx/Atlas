@@ -8,6 +8,6 @@ try {
   if ($LASTEXITCODE) {throw "Use x64 Python 3.12"}
   & $Compiler /Qp "/DPy=$base" packaging\windows.iss
   if ($LASTEXITCODE) {throw "Build failed"}
-  $file = "dist\Assistant-$(Get-Content VERSION -First 1)-Setup.exe"
+  $file = "dist\Atlas-$(Get-Content VERSION -First 1)-Setup.exe"
   (Get-FileHash $file).Hash | Set-Content "$file.sha256" -Encoding ascii
 } finally { Pop-Location }

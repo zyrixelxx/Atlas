@@ -25,7 +25,7 @@ VOICES_DIR = BASE / "voices"
 PIPER_DIR = BASE / "piper"
 PIPER_EXE = PIPER_DIR / "piper.exe"
 PIPER_ZIP = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip"
-HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+HF = "https://huggingface.co/rhasspy/piper-voices/resolve/375a0fe641dea077c2a47b4e9a056d6da521eed3/"
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 CATALOG = {
@@ -35,7 +35,7 @@ CATALOG = {
     "ru_RU-irina-medium": dict(label="Ирина (RU, женский)", lang="ru", url=HF + "ru/ru_RU/irina/medium/ru_RU-irina-medium"),
     "en_GB-alan-medium": dict(label="Alan (EN-GB, мужской)", lang="en", url=HF + "en/en_GB/alan/medium/en_GB-alan-medium"),
     "en_GB-northern_english_male-medium": dict(label="Northern male (EN-GB)", lang="en", url=HF + "en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium"),
-    "en_GB-jenny_dioco-medium": dict(label="Jenny (EN, ирландский акцент, женский)", lang="en", url=HF + "en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium"),
+    "en_GB-jenny_dioco-medium": dict(label="Jenny (Dioco) (EN, ирландский акцент, женский)", lang="en", url=HF + "en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium"),
     "en_US-ryan-high": dict(label="Ryan (EN-US, мужской)", lang="en", url=HF + "en/en_US/ryan/high/en_US-ryan-high"),
     "jarvis-medium": dict(label="Jarvis (EN, голос из фильмов — комьюнити-модель)", lang="en", community=True,
                           url="https://huggingface.co/jgkawell/jarvis/resolve/main/en/en_GB/jarvis/medium/jarvis-medium"),

@@ -45,7 +45,7 @@ class Desktop:
                 menu = pystray.Menu(pystray.MenuItem("Open" if en else "Открыть", self.show, default=True),
                                     pystray.MenuItem("Stop" if en else "Остановить",self.api.stop),
                                     pystray.MenuItem("Exit" if en else "Выход",lambda: self.api._window.destroy()))
-                self.icon = pystray.Icon("Assistant",img,"Assistant" if en else "Ассистент",menu)
+                self.icon = pystray.Icon("Assistant",img,"Atlas",menu)
                 threading.Thread(target=self.icon.run,daemon=True).start()
             except Exception:
                 self.icon = None

@@ -80,7 +80,7 @@ def main():
                 pass
         form.BeginInvoke(Action(apply))
 
-    window = webview.create_window("Ассистент", url=str(UI_DIR / "index.html"), js_api=api,
+    window = webview.create_window("Atlas", url=str(UI_DIR / "index.html"), js_api=api,
                                    hidden=smoke, width=1360, height=840, min_size=(390, 410), background_color="#050a12")
     api._window = window
     if not smoke:
