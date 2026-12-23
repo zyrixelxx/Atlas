@@ -298,6 +298,7 @@ function applyLook() {
   if (c.accent) { root.setProperty('--accent', a); root.setProperty('--accent-rgb', A.join(',')); root.setProperty('--accent2', b); root.setProperty('--accent2-rgb', B.join(',')); }
   else ['--accent', '--accent-rgb', '--accent2', '--accent2-rgb'].forEach(k => root.removeProperty(k));
   avatar.setColors(A, B);
+  avatar.setAnimated(c.avatar_animated!==false);
   const type = c.avatar_type || 'reactor';
   avatar.setStyle(type === 'reactor' ? (c.reactor_shape && c.reactor_shape !== 'auto' ? c.reactor_shape : autoShape(c)) : type);
   avatar.setFace(c.face_kind || 'auto');
@@ -370,7 +371,7 @@ function mountPreviews() {
   pvAvatars.forEach(a => a.destroy()); pvAvatars = [];
   document.querySelectorAll('#tabContent canvas[data-pv]').forEach(cv => {
     const [kind, val] = cv.dataset.pv.split(':');
-    const a = new Avatar(cv, { mini: true }); pvAvatars.push(a); a.setColors(cols.a, cols.b); a.setState('idle');
+    const a = new Avatar(cv, { mini: true }); pvAvatars.push(a); a.setColors(cols.a, cols.b); a.setAnimated(c.avatar_animated!==false); a.setState('idle');
     if (kind === 'type') { a.setStyle(val === 'reactor' ? (c.reactor_shape && c.reactor_shape !== 'auto' ? c.reactor_shape : autoShape(c)) : val); a.setFace(c.face_kind && c.face_kind !== 'auto' ? c.face_kind : 'smile'); }
     else if (kind === 'shape') a.setStyle(val === 'auto' ? autoShape(c) : val);
     else if (kind === 'face') {
@@ -541,6 +542,7 @@ function tile(act, id, label, pv, on, cls = '') { return `<button type="button" 
 function tabLook(c) {
   const type = c.avatar_type || 'reactor', shape = c.reactor_shape || 'auto', fk = c.face_kind || 'auto';
   let h = `<div class="sec tight"><h4>Аватар</h4><div class="avgrid">${[['reactor', 'Реактор'], ['sphere', 'Сфера из точек'], ['face', 'Лицо'], ['facesphere', 'Лицо + сфера']].map(([k, n]) => tile('atype', k, n, 'type:' + k, type === k)).join('')}</div></div>`;
+  h += `<div class="field"><label>Анимация аватара</label>${sw('avatar_animated',c.avatar_animated!==false)}</div>`;
   if (type === 'reactor') {
     h += `<div class="sec tight"><h4>Форма реактора</h4><div class="avgrid sm">${[['auto', 'Авто по голосу'], ['aurora','Аврора'], ['jarvis', 'Реактор'], ['friday', 'Мягкие кольца'], ['ultron', 'Шестигранник']].map(([k, n]) => tile('rshape', k, n, 'shape:' + k, shape === k, 'sm')).join('')}</div></div>`;
   } else if (type === 'sphere') {
@@ -555,6 +557,7 @@ function tabLook(c) {
 }
 function tabMe(c) {
   return `<div class="sec"><h4>Основное</h4>
+  ${menuLanguageField()}
   <div class="field"><label>Язык ответов</label>${sel('language', c.language, [['ru', 'Русский'], ['en', 'English']])}</div>
   <div class="field"><label>Город для погоды</label><input type="text" data-cfg="city" data-t="str" value="${esc(c.city)}"></div>
   <div class="field"><label>Спрашивать перед командами в консоли<small>Опасные команды (удаление, форматирование, выключение) спрашиваются всегда</small></label>${sw('confirm_commands', c.confirm_commands)}</div></div>
@@ -776,7 +779,7 @@ $('#tabContent').addEventListener('change', async e => {
   if (key === 'fast_provider') { await patch({ fast_provider: v, fast_model: v === 'ollama' ? '' : (provOf(v).fast || '') }); }
   else await patch({ [key]: v });
   if (key==="private"){log.innerHTML="";showEmpty();}
-  if (key === 'music_source') return render();
+  if (key === 'music_source' || key === 'avatar_animated') return render();
   if (key === 'main_provider' || key === 'fast_provider') { S.prov = await api.provider_state(); if (v !== 'ollama' && !provOf(v).has_key && !provOf(v).optional_key) { S.open.keys = true; ui.toast('Добавьте API-ключ в разделе «API-ключи»', 'info'); } return loadModels(); }
   if (['auto_escalate', 'file_confirm', 'search_backend'].includes(key)) return;
   if (['vram_only', 'num_ctx', 'vram_override_gb', 'vram_manual', 'mem_mode', 'ram_use_gb'].includes(key)) loadModels();
@@ -895,9 +898,25 @@ async function boot() {
   showEmpty(); scroll(true); if(!S.cfg.private)loadWeather();
   if(real() && !S.cfg.setup_done) openSettings("setup");
 }
-document.querySelector('#uiLanguage').onchange=async e=>{
-  await patch({ui_language:e.target.value});
-  setLocale(S.cfg.ui_language); applyLook(); micTitle();
+$('#uiLanguage').onchange=e=>changeMenuLanguage(e.target.value);
+$('#tabContent').addEventListener('click',e=>{
+  const b=e.target.closest('[data-menu-lang]');
+  if(b)changeMenuLanguage(b.dataset.menuLang);
+});
+async function changeMenuLanguage(lang){
+  if(lang===S.cfg.ui_language)return;
+  const controls=document.querySelectorAll('#uiLanguage,[data-menu-lang]');
+  controls.forEach(b=>b.disabled=true);
+  try{
+    await patch({ui_language:lang});
+  }catch(error){
+    setLocale(S.cfg.ui_language);
+    ui.toast(String(error),'error');
+    return;
+  }finally{
+    controls.forEach(b=>b.disabled=false);
+  }
+  setLocale(S.cfg.ui_language); applyLook(); refreshChips(); micTitle();
   clearEmpty();showEmpty();renderTabs();filterSettings();
   if(S.tab==='sched'){schedule.update();schedule.refresh(await api.sched_state());}
   if(S.tab==='cmd'&&!S.cmdEdit)await loadTab();

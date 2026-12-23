@@ -35,6 +35,12 @@ def run(window):
         wait("document.querySelector('[data-work=en]').getAttribute('aria-pressed')==='true'")
         js("document.querySelector('[data-work=ru]').click()")
         wait("document.querySelector('[data-work=ru]').getAttribute('aria-pressed')==='true'")
+        js("document.querySelector('[data-tab=me]').click()")
+        wait("!!document.querySelector('[data-menu-lang=ru]')")
+        js("document.querySelector('[data-menu-lang=ru]').click()")
+        wait("document.querySelector('#pageTitle').textContent==='Общие' && document.querySelector('#uiLanguage').value==='ru'")
+        js("document.querySelector('[data-menu-lang=en]').click()")
+        wait("document.querySelector('#pageTitle').textContent==='General' && document.querySelector('#uiLanguage').value==='en' && document.querySelector('[data-cfg=language]').value==='ru'")
         js("const q=document.querySelector('#setSearch');q.value='timer';q.dispatchEvent(new Event('input'))")
         wait("document.querySelector('#searchResults')?.textContent.includes('Schedule')")
         js("document.querySelector('#searchResults button').click()")
@@ -71,6 +77,22 @@ def run(window):
         for state in ('recognizing','executing','speaking','thinking','listening','idle'):
             js(f"probe.setState('{state}');probe.frame(probe.last+120)")
         wait("Number.isFinite(probe.rot) && Number.isFinite(probe.level)")
+        # WebView2 may pause requestAnimationFrame in a hidden test window.
+        # Inspect projected dots, not just the shared rotation property.
+        wait("""(()=>{
+            probe.dt=.04;
+            const [a,b]=[probe.col.a,probe.col.b];
+            for(const face of [false,true]){
+                let prev;
+                for(const state of ['idle','recognizing','executing','thinking','speaking','listening','idle']){
+                    probe.rot+=.05;
+                    probe.drawOrb(probe.g,150,150,100,state,.2,a,b,face);
+                    if(!probe.buf.every(dot=>dot.every(Number.isFinite)) || probe.buf[0][0]===prev)return false;
+                    prev=probe.buf[0][0];
+                }
+            }
+            return true;
+        })()""")
         js("probe.destroy()")
         js("document.querySelector('#mini').click()")
         wait("document.body.classList.contains('mini')")

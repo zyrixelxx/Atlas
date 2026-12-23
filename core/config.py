@@ -83,6 +83,7 @@ DEFAULTS = {
     # внешний вид
     "theme": "arc",
     "accent": "",
+    "avatar_animated": True,
     "avatar_type": "reactor",     # reactor | sphere | face | facesphere
     "reactor_shape": "auto",      # для реактора: auto (по голосу) | jarvis | friday | ultron
     "face_kind": "auto",          # auto — по эмоциям | smile | cat | calm | happy | robot | cool | wow | kawaii | sad

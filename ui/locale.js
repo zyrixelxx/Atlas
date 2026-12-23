@@ -265,6 +265,7 @@ const tr=s=>english()?translated(s):s;
 const originals=new WeakMap();
 function translatePanel(root){
   for(const el of root.querySelectorAll('a,.hint b,.test-res,.test-res i,.rec-banner b,.rec-banner>div,.kl,.banner b,.avopt span,.theme span,.card b,.card span,.hw b,.hw span,.hw-rec,.mrow .meta,.sec .field>div>span,select[data-vm] option,.sec>p,.sec>div>label,small,.pt b,.pt span,.sec option,.badge,.banner,.meta,.sz,.pack-head b,.data-row>span,.time-caption,.time-picker button,#confirmTitle,#confirmWarn,.theme-name,.tile,.av-card span,button,.group,label,h4,summary,.hint,.time-caption,.days span,.chat-head>span,#stateText,.data-row>small,select[data-cfg] option,#jCmd option:nth-child(-n+2),[placeholder],[aria-label],[title]')){
+    if(el.hasAttribute('data-menu-lang'))continue;
     if((el.closest('.md,#log,#attachRow,.archive-msg,#jCmd option:nth-child(n+3),[data-fact]')&&!el.matches('.cp,.mk,.marks,summary'))||el.matches('.data-row>span:last-child'))continue;
     if(!el.matches('textarea,input,select'))for(const node of el.childNodes){
       if(node.nodeType!==3)continue;
@@ -282,14 +283,20 @@ function translatePanel(root){
     }
   }
 }
+function menuLanguageField(){
+  return '<div class="field"><label id="menuLanguageLabel">Язык интерфейса<small>Меню и кнопки. Язык ответов и микрофона выбирается отдельно.</small></label>'+
+    '<div class="language-actions" role="group" aria-labelledby="menuLanguageLabel">'+
+    ['ru','en'].map(code=>'<button type="button" class="btn ghost sm" data-menu-lang="'+code+'" aria-pressed="'+(document.documentElement.lang===code)+'">'+(code==='ru'?'Русский':'English')+'</button>').join('')+'</div></div>';
+}
 function setLocale(lang){
   document.documentElement.lang=lang==='en'?'en':'ru';
   document.querySelector('#uiLanguage').value=document.documentElement.lang;
+  document.querySelectorAll('[data-menu-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.menuLang===document.documentElement.lang)));
   translatePanel(document.body);
 }
 const topics={
   setup:'tray hotkey shortcut startup трей клавиши запуск',
-  me:'language response city weather log apps язык ответ город погода журнал приложения',
+  me:'language interface menu english русский английский интерфейса меню response city weather log apps язык ответ город погода журнал приложения',
   look:'color accent avatar цвет аватар акцент',persona:'name prompt имя характер промт',
   model:'ollama api key cloud context ram gpu ключ нейросеть облако контекст память',
   cmd:'record actions music запись действия музыка',sched:'time timer reminder время таймер напоминание',

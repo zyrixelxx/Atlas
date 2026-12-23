@@ -7,7 +7,7 @@ class Avatar {
     this.state = 'idle'; this.level = 0; this.target = 0; this.t = 0; this.rot = 0;
     this.style = 'jarvis'; this.ripples = []; this.lastRipple = 0; this.glitch = 0;
     this.col = { a: [77, 225, 255], b: [27, 139, 255] };
-    this.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.reduce = false;
     this.parts = Array.from({ length: 90 }, () => ({
       a: Math.random() * 6.283, r: 0.86 + Math.random() * 0.26, s: (Math.random() - .5) * .25, z: .6 + Math.random() * 1.6, p: Math.random() * 6.283
     }));
@@ -17,7 +17,7 @@ class Avatar {
       const y = 1 - 2 * (i + .5) / N, rr = Math.sqrt(1 - y * y), th = i * 2.399963229728653;
       return { x: Math.cos(th) * rr, y, z: Math.sin(th) * rr, lat: Math.asin(y) };
     });
-    this.buf = []; this.yaw = 0; this.dt = .016;
+    this.buf = []; this.dt = .016;
     this.face = 'smile'; this.faceRes = 'smile'; this.emotion = 'neutral';
     if (this.mini) this.t = Math.random() * 8;
     this.gx = 0; this.gy = 0; this.mo = 0; this.blinkP = -1; this.blinkWait = 2.5;
@@ -28,6 +28,7 @@ class Avatar {
     this.last = performance.now(); requestAnimationFrame(ts => this.frame(ts));
   }
   setColors(a, b) { this.col = { a, b }; }
+  setAnimated(on) { this.reduce = !on; }
   setStyle(s) { this.style = s; }
   setState(s) { this.state = s; }
   setPaused(v) { this.paused = !!v; }
@@ -81,9 +82,8 @@ class Avatar {
   // точечный шар: Фибоначчи-сфера, состояния — покой / слушаю (волна по кольцам) / думаю (сканер-меридиан) / говорю (волнистые полосы)
   drawOrb(g, cx, cy, Rs, st, L, A, B, withFace) {
     const t = this.t, TAU = 6.283185307179586;
-    const ys = { idle: .25, listening: .35, thinking: 1.25, speaking: .55 }[st] * (this.reduce ? .3 : 1);
-    this.yaw += this.dt * ys;
-    const cyw = Math.cos(this.yaw), syw = Math.sin(this.yaw);
+    // Use the same continuous rotation for every state and avatar.
+    const cyw = Math.cos(this.rot), syw = Math.sin(this.rot);
     const tilt = withFace ? .16 : .42 + .08 * Math.sin(t * .3), ct = Math.cos(tilt), stt = Math.sin(tilt);
     const scan = t * 3.2, buf = this.buf; buf.length = 0;
     const breathe = st === 'idle' ? 1 + .022 * Math.sin(t * 1.3) : 1;
@@ -266,7 +266,7 @@ class Avatar {
     const dt = Math.min(0.05, (ts - this.last) / 1000); this.last = ts;
     const g = this.g, w = this.w, h = this.h, cx = w / 2, cy = h / 2 - h * 0.04;
     const R = Math.min(w, h * 0.92) * 0.46, st = this.state, A = this.col.a, B = this.col.b;
-    const speed = {idle:.24,listening:.43,recognizing:.84,thinking:1.1,executing:1.45,speaking:.6}[st] ?? .24;
+    const speed = {idle:.36,listening:.53,recognizing:.84,thinking:1.1,executing:1.45,speaking:.6}[st] ?? .24;
     this.speed=(this.speed??speed)+(speed-(this.speed??speed))*(1-Math.exp(-dt*5));
     if(!this.reduce){this.t+=dt;this.rot+=dt*this.speed;}
     const ease = this.target > this.level ? .35 : .12;
@@ -299,7 +299,7 @@ class Avatar {
     // частицы
     const pn = friday ? 90 : 55;
     for (let i = 0; i < pn; i++) {
-      const p = this.parts[i]; p.a += p.s * dt * (1 + L * 2);
+      const p = this.parts[i]; p.a += p.s * this.dt * (1 + L * 2);
       const rr = R * (p.r + .03 * Math.sin(this.t * .8 + p.p) + .05 * L);
       g.fillStyle = this.rgba(A, .25 + .35 * Math.abs(Math.sin(this.t + p.p)));
       g.beginPath(); g.arc(cx + Math.cos(p.a) * rr, cy + Math.sin(p.a) * rr, p.z, 0, 6.283); g.fill();

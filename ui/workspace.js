@@ -21,6 +21,7 @@ window.workspace = function({S, api, ui, $, esc, md, sel, sw, rng, render, loadT
   function setup(c) {
     const models=new Set([...S.health.models,c.model].filter(Boolean));
     return section('Первый запуск', '<p class="hint">Эти параметры можно изменить в любое время. Если список моделей пуст, откройте раздел «Модель» и скачайте модель.</p>'+
+      menuLanguageField()+
       field('Язык ответов и распознавания','<div class="language-actions">'+btn('ru','Оба на русском')+btn('en','Оба на английском')+'</div>')+
       field('Модель Ollama',pick('model',[['','Не выбрана'],...[...models].map(m=>[m,m])]))+
       field('Микрофон',sel('mic_device',c.mic_device??'',[['','Системный'],...S.mics.map(m=>[m.id,m.name])],'micid'))+

@@ -4,7 +4,7 @@
 
 Desktop chat, speech, timers and scheduled tasks for Windows x64. The beta installer includes Python and dependencies. Windows needs WebView2 Runtime. Install Ollama separately to chat with a local model. Download a model from Settings → Model. Piper, voices and Whisper models require an initial download.
 
-Choose English at the top of Settings. Set the response language in General and the speech language in Recognition separately. Try “What day is tomorrow?” or “Convert 2.5 km to meters”. In Quick start, choose Use English for both to set the response and recognition languages together. Ctrl+F searches settings in both languages. Press Enter to open the first result. Try “new tab”, “set a timer for 10 minutes” or “remind me in 20 minutes to call home”. All built-in packs include English phrases. Device names, editable prompt text and feed content keep their original language. Some runtime errors can still appear in Russian.
+Select English under Settings → General → Interface language or in Quick start. Set the response language in General and the speech language in Recognition separately. Try “What day is tomorrow?” or “Convert 2.5 km to meters”. In Quick start, choose Use English for both to set the response and recognition languages together. Ctrl+F searches settings in both languages. Press Enter to open the first result. Try “new tab”, “set a timer for 10 minutes” or “remind me in 20 minutes to call home”. All built-in packs include English phrases. Device names, editable prompt text and feed content keep their original language. Some runtime errors can still appear in Russian.
 
 The profile lives in %LOCALAPPDATA%\Assistant. Source and installed builds share this profile by default. Close the app including the tray before updating. Uninstalling keeps the profile. Private mode disables new chat and fact storage. Google recognition sends audio to the cloud. Online tools and remote models may send text.
 
@@ -12,7 +12,7 @@ The profile lives in %LOCALAPPDATA%\Assistant. Source and installed builds share
 
 Click a suggestion to edit it before sending. Press Ctrl+M in automatic mode or hold F2 in push-to-talk mode. Esc stops the current response. After activation, try “mute microphone”, “mute replies” or “unmute replies”. During playback, voice interruption requires a loaded local Whisper model. Background noise and speaker echo can affect detection.
 
-Choose Appearance → Reactor → Aurora for the new animated avatar or select the classic reactor.
+Choose Appearance → Reactor → Aurora for the new animated avatar or select the classic reactor. Use Avatar animation to control motion independently of Windows.
 
 ## Development
 

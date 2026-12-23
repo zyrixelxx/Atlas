@@ -1,4 +1,7 @@
 const extraLabels = {
+  "Меню и кнопки. Язык ответов и микрофона выбирается отдельно.": "Menus and buttons. Response and microphone languages are set separately.",
+  "Анимация аватара": "Avatar animation",
+  "Шар из точек: в покое дышит, при прослушивании по нему бежит волна, при размышлении сканирует меридианом, при речи вздымается волнами.": "The sphere rotates while idle and reacts to speech and processing.",
   "Аврора": "Aurora",
   "Джарвис": "Jarvis",
   "Опасные команды (удаление, форматирование, выключение) спрашиваются всегда": "Dangerous operations always require confirmation.",
